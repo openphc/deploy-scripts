@@ -24,7 +24,7 @@ spec:
     spec:
       containers:
         - name: cce-protocol-service
-          image: ghcr.io/openphc/cce-protocol-service:latest
+          image: ghcr.io/openphc/cce-protocol-service:v20
           ports:
             - containerPort: 8080
           env:
