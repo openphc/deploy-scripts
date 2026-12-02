@@ -328,9 +328,9 @@ returns the adaptor's response, not 401 or 403.
 
 [`lib/keycloak-gateway-role-sync.sh`](../lib/keycloak-gateway-role-sync.sh)
 
-**Purpose.** Creates the Keycloak client the gateway's role sync logs in as. The gateway makes each permission name in
-`api_permissions` a client role of `gateway-service`, so a new permission can be given to users as soon as its row is
-added (within `PERMISSIONS_REFRESH_INTERVAL`, 5 minutes by default). `k8s/seeds/cce-realm.json` contains none of this.
+**Purpose.** Creates the Keycloak client the gateway's role sync logs in as. The gateway keeps the client roles of
+`gateway-service` the same as the permission names in `api_permissions`, so a new permission can be given to users as
+soon as its row is added (within `PERMISSIONS_REFRESH_INTERVAL`, 5 minutes by default). `k8s/seeds/cce-realm.json` contains none of this.
 
 **Called by / when to run.** [06-seed.sh](native.md#06-seedsh), after keycloak-inbound-basic.sh, on every run. By hand
 after changing `GATEWAY_ROLE_SYNC_CLIENT_SECRET`.
@@ -358,9 +358,10 @@ after changing `GATEWAY_ROLE_SYNC_CLIENT_SECRET`.
   `cce-secrets` literals (as in `k8s/overlays/prod`). Until then the gateway starts with the sync off and logs
   `KEYCLOAK_ROLE_SYNC_CLIENT_SECRET is empty`.
 - The role sync needs a gateway image that has it (gateway-service PR #14). Older images ignore these settings.
-- The gateway deletes a role it created (attribute `managed-by` = `gateway-role-sync`) once that permission has no rows
-  left in `api_permissions`; Keycloak then takes it away from every user and group that has it. Roles from the realm
-  import or made by hand are never deleted: remove an unused one by hand (realm `cce` → Clients → gateway-service → Roles).
+- The gateway keeps the `gateway-service` client roles the same as the permission names in `api_permissions`: it
+  deletes every client role with no rows left, however it was created (realm import, by hand, or by the gateway).
+  Keycloak then takes the role away from every user and group that has it. To remove a permission, delete its rows; to
+  keep a role, keep at least one row for it. Emptying the whole table deletes nothing.
 
 ---
 
