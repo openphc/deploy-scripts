@@ -17,6 +17,7 @@ Contents:
 [apply-emitter.sh](#apply-emittersh) ·
 [emitter-lib.sh](#emitter-libsh) ·
 [keycloak-inbound-basic.sh](#keycloak-inbound-basicsh) ·
+[keycloak-gateway-role-sync.sh](#keycloak-gateway-role-syncsh) ·
 [keycloak-insights-user.sh](#keycloak-insights-usersh) ·
 [apply-image-pins.sh](#apply-image-pinssh) ·
 [sync-data-pipeline.sh](#sync-data-pipelinesh) ·
@@ -323,6 +324,44 @@ returns the adaptor's response, not 401 or 403.
 
 ---
 
+## keycloak-gateway-role-sync.sh
+
+[`lib/keycloak-gateway-role-sync.sh`](../lib/keycloak-gateway-role-sync.sh)
+
+**Purpose.** Creates the Keycloak client the gateway's role sync logs in as. The gateway makes each permission name in
+`api_permissions` a client role of `gateway-service`, so a new permission can be given to users as soon as its row is
+added (within `PERMISSIONS_REFRESH_INTERVAL`, 5 minutes by default). `k8s/seeds/cce-realm.json` contains none of this.
+
+**Called by / when to run.** [06-seed.sh](native.md#06-seedsh), after keycloak-inbound-basic.sh, on every run. By hand
+after changing `GATEWAY_ROLE_SYNC_CLIENT_SECRET`.
+
+**Usage.** `sudo bash one-click-installer/lib/infisical-run.sh <env> bash one-click-installer/lib/keycloak-gateway-role-sync.sh <env>`
+
+**Reads.** `GATEWAY_ROLE_SYNC_CLIENT_SECRET` (does nothing when it is empty), `KEYCLOAK_ADMIN_USER` /
+`KEYCLOAK_ADMIN_PASSWORD`, `KC_ROLESYNC_PF_PORT` (18084). All come from Infisical; the secret is generated there.
+
+**Changes.** In realm `cce`, creating whatever is missing:
+- client `gateway-role-sync`: confidential, service account only (no login flows). Its secret is set to Infisical's
+  `GATEWAY_ROLE_SYNC_CLIENT_SECRET` (the gateway is the only user of that secret, so Keycloak follows Infisical);
+- the client's service account gets the `realm-management` roles `view-clients` and `manage-clients`: enough to read
+  and create the roles of the `gateway-service` client.
+
+**Safe to re-run?** Yes. Existing objects are kept; the client secret is re-aligned to Infisical if it differs.
+
+**Verify.** Lines like `client gateway-role-sync: present, secret matches Infisical` and
+`service account gateway-role-sync: has view-clients, manage-clients`. In the gateway's log, after a start or a change to
+`api_permissions`: `Keycloak roles of gateway-service checked against <n> permissions: <x> created, <y> updated`.
+
+**Notes.**
+- The gateway reads the secret from `cce-secrets` (`GATEWAY_ROLE_SYNC_CLIENT_SECRET`). An overlay made before this key
+  existed does not have it: add the line `- GATEWAY_ROLE_SYNC_CLIENT_SECRET=${GATEWAY_ROLE_SYNC_CLIENT_SECRET}` to its
+  `cce-secrets` literals (as in `k8s/overlays/prod`). Until then the gateway starts with the sync off and logs
+  `KEYCLOAK_ROLE_SYNC_CLIENT_SECRET is empty`.
+- The role sync needs a gateway image that has it (gateway-service PR #14). Older images ignore these settings.
+- The gateway never deletes a role. Remove an unused one by hand (realm `cce` → Clients → gateway-service → Roles).
+
+---
+
 ## keycloak-insights-user.sh
 
 [`lib/keycloak-insights-user.sh`](../lib/keycloak-insights-user.sh)
@@ -330,7 +369,7 @@ returns the adaptor's response, not 401 or 403.
 **Purpose.** Creates the default Insights sign-in user, so a new environment can be opened at
 `<CCE_PUBLIC_URL>/insights/` right after the install. [show-credentials.sh](tools.md#show-credentialssh) prints its login.
 
-**Called by / when to run.** [06-seed.sh](native.md#06-seedsh), after keycloak-inbound-basic.sh, on every run.
+**Called by / when to run.** [06-seed.sh](native.md#06-seedsh), after keycloak-gateway-role-sync.sh, on every run.
 
 **Usage.** `sudo bash one-click-installer/lib/infisical-run.sh <env> bash one-click-installer/lib/keycloak-insights-user.sh <env>`
 
