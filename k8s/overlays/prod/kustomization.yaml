@@ -244,37 +244,40 @@ patches:
     patch: |
       - {op: replace, path: /spec/ports/0/targetPort, value: 9101}
 
-# Mutable tags, one per source branch (README "Images"). Pin v<N> / a digest per env with IMAGE_* in the config.
+# The CCE 2.0 builds (README "Images"). Collector, protocol, matcher, step-sla, intelligence and insights are pinned to
+# exact builds: their tags `latest` / `demo-dev-latest` now carry the Spring Boot 4 builds of release-2.1.0 (CCE-174).
+# gateway and the openhim emitter keep their branch's mutable `latest` (main / release-1.0.0, still CCE 2.0 builds).
+# Pin per env with IMAGE_* in the config.
 images:
   - name: ghcr.io/openphc/cce-collector-service
     newName: ghcr.io/openphc/cce-collector-service
-    newTag: latest
+    newTag: v27
   - name: ghcr.io/openphc/cce-protocol-service
     newName: ghcr.io/openphc/cce-protocol-service
-    newTag: latest
+    newTag: v18
   - name: ghcr.io/openphc/cce-matcher-service
     newName: ghcr.io/openphc/cce-matcher-service
-    newTag: latest
+    newTag: v21
   - name: ghcr.io/openphc/cce-intelligence-service
     newName: ghcr.io/openphc/cce-intelligence-service
-    newTag: latest
+    newTag: v8
   - name: ghcr.io/openphc/gateway-service
     newName: ghcr.io/openphc/gateway-service
     newTag: latest
   - name: ghcr.io/openphc/openhim-cce-emitter-adaptor
     newName: ghcr.io/openphc/openhim-cce-emitter-adaptor
     newTag: latest
-  # Insights: demo-dev-latest is built from the insights repos' demo-dev branch (unbranded, step groups;
+  # Insights: from the insights repos' demo-dev branch (unbranded, step groups;
   # needs cce-data-pipeline demo-v2). The source branch of every image is in the repository README.
   - name: ghcr.io/openphc/cce-insights-service
     newName: ghcr.io/openphc/cce-insights-service
-    newTag: demo-dev-latest
+    newTag: demo-dev-v4
   - name: ghcr.io/openphc/cce-insights-ui
     newName: ghcr.io/openphc/cce-insights-ui
-    newTag: demo-dev-latest
+    newTag: demo-dev-v7
   - name: ghcr.io/openphc/cce-step-sla-service
     newName: ghcr.io/openphc/cce-step-sla-service
-    newTag: latest
+    newTag: v9
 
 commonLabels:
   environment: prod
