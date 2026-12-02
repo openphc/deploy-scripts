@@ -17,9 +17,10 @@ The step files are numbered by history, not by run order. `install-all.sh` runs 
 | 2 | [02-install-clickhouse.sh](#02-install-clickhousesh) | ClickHouse |
 | 3 | [03-install-kafka-connect.sh](#03-install-kafka-connectsh) | Kafka Connect + Debezium plugin |
 | 3b | [07-monitoring-exporters.sh](#07-monitoring-exporterssh) | postgres_exporter, kafka_exporter |
+| 3c | [log-retention.sh](#log-retentionsh) `install` | daily removal of logs older than `LOG_RETENTION_DAYS` |
 | 4 | [rollout-changed.sh](lib-day2.md#rollout-changedsh) `capture`, [05-k8s-deploy.sh](#05-k8s-deploysh), then `rollout-changed.sh restart` | k3s namespace |
 | 4c | [redeploy.sh](lib-day2.md#redeploysh) (only with `--pull-images`) | force image pulls |
-| 6 | [04-data-pipeline.sh](#04-data-pipelinesh) | ClickHouse schema, CDC, Debezium connector |
+| 6 | [04-data-pipeline.sh](#04-data-pipelinesh) | ClickHouse schema, CDC, Debezium connector, CDC topics, [queue watchdog](#ch-kafka-watchdogsh) |
 | 7 | [06-seed.sh](#06-seedsh) (skipped with `--skip-seed`) | gateway permissions, Keycloak realm, optional protocol |
 
 (Step 5 in the script's output is only a message: the `ccedb` tables are created by the CCE services themselves when
@@ -47,7 +48,9 @@ Contents:
 [07-monitoring-exporters.sh](#07-monitoring-exporterssh) ·
 [05-k8s-deploy.sh](#05-k8s-deploysh) ·
 [04-data-pipeline.sh](#04-data-pipelinesh) ·
-[06-seed.sh](#06-seedsh)
+[06-seed.sh](#06-seedsh) ·
+[ch-kafka-watchdog.sh](#ch-kafka-watchdogsh) ·
+[log-retention.sh](#log-retentionsh)
 
 ---
 
@@ -116,7 +119,9 @@ By setup-postgres-kafka.sh:
   `KAFKA_VERSION`, upgrades in place (old install kept as `/opt/kafka-<old>`; config, `.cluster-id` and
   `connect-plugins/` carried over; data untouched). Never downgrades.
 - Writes `/opt/kafka/config/kraft/server.properties` (every run): node id 1, broker+controller, listeners
-  `0.0.0.0:9092` and controller `0.0.0.0:9094`, 3 partitions per topic, auto-create topics, 7-day retention. Formats
+  `0.0.0.0:9092` and controller `0.0.0.0:9094`, 3 partitions per topic, auto-create topics, 7-day retention,
+  `broker.session.timeout.ms=30000` (the default 9 s let a short disk stall fence the single broker from its own
+  controller, which moves every consumer group's coordinator). Formats
   `/var/lib/kafka/data` once. Writes `/etc/systemd/system/kafka.service` (1 GB heap), enables and starts it.
 
 Then this script:
@@ -162,7 +167,7 @@ adds this environment's config and pipeline user.
 
 **Reads.** `CLICKHOUSE_PASSWORD`, `KAFKA_BOOTSTRAP_SERVERS` (required). `CLICKHOUSE_USER` (default `cce_pipeline`),
 `CLICKHOUSE_VERSION` (default `26.5`), `CH_HTTP_PORT` (8123), `CH_TCP_PORT` (9000), `CH_INTERSERVER_PORT` (9009),
-`CH_METRICS_PORT` (9363).
+`CH_METRICS_PORT` (9363), `LOG_RETENTION_DAYS` (15).
 
 **Changes.**
 1. If `clickhouse-server` is absent: adds the signing key (from keyserver.ubuntu.com) to
@@ -171,15 +176,25 @@ adds this environment's config and pipeline user.
    `CLICKHOUSE_VERSION` of `clickhouse-common-static`, `clickhouse-server` and `clickhouse-client`, and holds them.
 2. Writes `/etc/clickhouse-server/config.d/cce-<env>.xml`: listen on `0.0.0.0`, the four ports, MySQL and PostgreSQL
    wire ports removed, Prometheus endpoint `/metrics` on 9363, and a named collection `cce_kafka` with
-   `kafka_broker_list = KAFKA_BOOTSTRAP_SERVERS` (used by the Kafka engine tables).
+   `kafka_broker_list = KAFKA_BOOTSTRAP_SERVERS` (used by the Kafka engine tables), and server log level `information`
+   (the package default `trace` wrote about 5 GB a day).
+   Also writes `/etc/clickhouse-server/config.d/cce-system-log-retention.xml`: every system log table enabled in the
+   package config (`text_log`, `query_log`, `trace_log`, …) gets `TTL event_date + INTERVAL LOG_RETENTION_DAYS DAY
+   DELETE`, unless its package TTL is already shorter or it is defined with its own `<engine>`
+   (`opentelemetry_span_log`; ClickHouse refuses to start with a `<ttl>` there). `text_log` logs at `information`.
 3. Writes `/etc/clickhouse-server/users.d/cce-<env>-users.xml` (root:clickhouse, 0640): user `CLICKHOUSE_USER` with
    the SHA-256 of the password, any network, access management and named-collection control.
 4. Writes `/etc/clickhouse-server/users.d/zz-cce-default-user-localhost.xml` (root:clickhouse, 0640): restricts the
    packaged `default` user (empty password) to `127.0.0.1` and `::1`. CCE never uses it remotely; host-side tools use
    it over localhost.
-5. Enables and restarts `clickhouse-server`; waits up to 60 s for `/ping`.
+5. Enables and restarts `clickhouse-server`; waits up to 60 s for `/ping`. If it does not answer, moves the retention
+   file aside (`/etc/clickhouse-server/cce-system-log-retention.xml.rejected-<time>`), restarts again and prints a
+   WARNING: ClickHouse keeps running, only without the system-log TTLs.
 
-**Safe to re-run?** Yes. The package is not reinstalled; the three XML files are rewritten; the server restarts.
+**Safe to re-run?** Yes. The package is not reinstalled; the XML files are rewritten; the server restarts.
+When a TTL changes, ClickHouse renames the existing system log table to `<name>_<N>` (e.g. `system.text_log_0`) and
+starts a new one; [log-retention.sh](#log-retentionsh) drops the renamed table once its newest row is older than
+`LOG_RETENTION_DAYS`.
 
 **Verify.**
 ```bash
@@ -368,7 +383,8 @@ connector that streams `ccedb` changes into Kafka (and from there into ClickHous
 **Reads.** `CLICKHOUSE_PASSWORD`, `POSTGRES_PASSWORD`, `POSTGRES_READ_ONLY_PASSWORD` (required). `CLICKHOUSE_USER`
 (`cce_pipeline`), `CH_HTTP` (`http://localhost:8123`), `POSTGRES_USER` (`admin`), `POSTGRES_DB` (`ccedb`),
 `POSTGRES_READ_ONLY_USER` (`cce_cdc_user`), `POSTGRES_PORT` (5432), `CONNECT_URL` (`http://localhost:8083`),
-`CDC_TABLE_WAIT_SECS` (1200). Files under `data-pipeline/`.
+`CDC_TABLE_WAIT_SECS` (1200), `CH_TCP_PORT` (9000), `KAFKA_HOME` (`/opt/kafka`), `KAFKA_LOCAL_BOOTSTRAP`
+(`localhost:9092`). Files under `data-pipeline/`.
 
 **Changes.**
 1. **ClickHouse.** `CREATE DATABASE IF NOT EXISTS cce_analytics`, then every statement of `data-pipeline/schema/`
@@ -386,6 +402,11 @@ connector that streams `ccedb` changes into Kafka (and from there into ClickHous
 4. Restarts PostgreSQL if `wal_level` is not yet `logical`; otherwise reloads.
 5. **Connector.** Renders `data-pipeline/connectors/debezium-postgres-source.json` with `POSTGRES_HOST=localhost` (not
    the IP). If the connector exists, PUTs the new config and restarts failed tasks; otherwise creates it.
+6. **Topics.** Creates every CDC topic (`<topic.prefix>.<table>` for each table in the connector's
+   `table.include.list`) with `--if-not-exists`, using the connector's `topic.creation.default.partitions` /
+   `replication.factor`. Debezium only creates a topic with a table's first change; until then that table's
+   ClickHouse queue logs `Can't get assignment` twice a second (it filled a 1 GB `clickhouse-server.err.log`).
+7. **Watchdog.** `ch-kafka-watchdog.sh install` (see [below](#ch-kafka-watchdogsh)).
 
 **Safe to re-run?** Yes. The SQL uses `IF NOT EXISTS`; the connector is updated, not duplicated; a FAILED task from
 an earlier run is restarted.
@@ -406,6 +427,81 @@ curl -s 'http://localhost:8123/?user=cce_pipeline&password=…' --data-binary 'S
 - The connector reaches PostgreSQL on `localhost`, so it survives IP changes. If something re-registers it with an IP,
   [connector-repoint.sh](tools.md#connector-repointsh) fixes it.
 - Schema changes on an existing environment: [redeploy-clickhouse.sh](lib-day2.md#redeploy-clickhousesh).
+
+---
+
+## ch-kafka-watchdog.sh
+
+[`lib/native/ch-kafka-watchdog.sh`](../lib/native/ch-kafka-watchdog.sh)
+
+**Purpose.** Re-attaches a ClickHouse Kafka-engine queue that lost its partition assignment and does not get it back. After
+the broker drops a consumer (e.g. the broker was briefly fenced during a disk stall), ClickHouse can stay in
+`Can't get assignment. Will keep trying.` for good: that queue's rows stop reaching ClickHouse while PostgreSQL, Debezium
+and the topic are fine. `DETACH` + `ATTACH` of the queue fixes it, and the queue resumes from its committed offset.
+
+**Called by / when to run.** `install` from [04-data-pipeline.sh](#04-data-pipelinesh) step 7. `check` from
+`cce-ch-kafka-watchdog.timer` every 2 minutes.
+
+**Usage.** `sudo bash one-click-installer/lib/native/ch-kafka-watchdog.sh [check|install|uninstall]`
+
+**Reads.** `CH_TCP_PORT` (9000), `CH_DATABASE` (`cce_analytics`), `KAFKA_HOME` (`/opt/kafka`), `KAFKA_BOOTSTRAP`
+(`localhost:9092`); `install` stores them in `/etc/cce/ch-kafka-watchdog.env`.
+
+**Changes.** `install`: `/usr/local/lib/cce/ch-kafka-watchdog.sh`, `/etc/cce/ch-kafka-watchdog.env`,
+`cce-ch-kafka-watchdog.service` (oneshot, `DynamicUser`, read-only system) and `.timer`. `check`: a queue that a
+materialized view reads from, whose consumers have no partition assigned and whose topics all exist, is re-attached when
+that is so on two checks in a row. Kafka is asked for topics only when some queue is unassigned; when Kafka does not
+answer, nothing is re-attached. A queue it detached but could not attach again is retried on every run and fails the unit.
+
+**Safe to re-run?** Yes.
+
+**Verify.**
+```bash
+systemctl list-timers cce-ch-kafka-watchdog.timer
+journalctl -u cce-ch-kafka-watchdog | grep ch-kafka-watchdog:       # what it saw and did
+clickhouse-client -q "SELECT table FROM system.kafka_consumers WHERE length(assignments.topic) = 0"   # normally empty
+```
+
+**Notes.** A deliberately detached queue, or one whose materialized view is detached, is left alone. Pause with
+`systemctl stop cce-ch-kafka-watchdog.timer`.
+
+---
+
+## log-retention.sh
+
+[`lib/native/log-retention.sh`](../lib/native/log-retention.sh)
+
+**Purpose.** Keeps `LOG_RETENTION_DAYS` (default 15) days of logs on the machine.
+
+**Called by / when to run.** `install` from [install-all.sh](#install-allsh) step 3c. `run` daily from
+`cce-log-retention.timer`.
+
+**Usage.** `sudo bash one-click-installer/lib/native/log-retention.sh [run|install|uninstall]`
+
+**Reads.** `LOG_RETENTION_DAYS` (15), `CH_TCP_PORT` (9000), `KAFKA_HOME` (`/opt/kafka`); `install` stores them in
+`/etc/cce/log-retention.env`.
+
+**Changes.**
+- `install`: `/usr/local/lib/cce/log-retention.sh`, `/etc/cce/log-retention.env`,
+  `/etc/systemd/journald.conf.d/cce-log-retention.conf` (`MaxRetentionSec`; journald restarted when it changes),
+  `cce-log-retention.service` (oneshot, idle I/O priority) and `.timer` (daily); runs once.
+- `run` deletes, when older than `LOG_RETENTION_DAYS`: rotated files only (never a file being written) in
+  `/var/log/clickhouse-server`, `$KAFKA_HOME/logs` (Kafka and Connect roll hourly and never delete), `/var/log/postgresql`
+  and `/var/log/infisical-core`; the journal (`journalctl --vacuum-time`); renamed ClickHouse system log tables
+  (`system.<log>_<N>`) whose newest row is older. The live system log tables expire rows by their TTL
+  ([02-install-clickhouse.sh](#02-install-clickhousesh)).
+
+**Safe to re-run?** Yes.
+
+**Verify.**
+```bash
+systemctl list-timers cce-log-retention.timer
+journalctl -u cce-log-retention | grep log-retention:              # what was removed
+journalctl --disk-usage
+```
+
+**Notes.** Not covered, already bounded: k3s container logs (kubelet keeps 5 × 10 MiB per container) and the OS logs
+logrotate manages (`syslog`, `auth.log`, `ufw.log`, …).
 
 ---
 
