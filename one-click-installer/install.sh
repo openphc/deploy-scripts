@@ -110,6 +110,7 @@ bash "$LIB/infisical-run.sh" "$ENVCODE" bash "$LIB/infisical-seed.sh" "$ENVCODE"
 phase "4/7 Kubernetes overlay k8s/overlays/$OVERLAY_NAME + emitter adaptor + image versions + data pipeline version"
 if [ -d "$OVERLAY" ]; then echo "  exists — reusing (delete it to regenerate from '$OVERLAY_TEMPLATE')"
 else bash "$LIB/generate-overlay.sh" "$ENVCODE"; fi
+bash "$LIB/overlay-secret-keys.sh" "$ENVCODE"    # a reused overlay gets the cce-secrets keys added to the template since
 echo "  image versions (from the config):"
 bash "$LIB/apply-emitter.sh" "$ENVCODE"
 bash "$LIB/apply-image-pins.sh" "$ENVCODE"
