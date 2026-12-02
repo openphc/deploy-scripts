@@ -70,6 +70,8 @@ code=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $TOK" -H
 echo "  login theme cce-insights-theme (from ${KEYCLOAK_THEME_DIR:-keycloak-themes/cce-insights-theme/dev}) HTTP=$code"
 # The emitter's inbound HTTP Basic auth: client role, the gateway's password-grant client and the inbound user.
 bash "$HERE/../keycloak-inbound-basic.sh" "$ENVCODE"
+# The client the gateway's Keycloak role sync logs in as (it turns each api_permissions name into a gateway-service role).
+bash "$HERE/../keycloak-gateway-role-sync.sh" "$ENVCODE"
 # The default Insights sign-in user (INSIGHTS_USER / INSIGHTS_PASSWORD; tools/show-credentials.sh prints them).
 bash "$HERE/../keycloak-insights-user.sh" "$ENVCODE"
 
