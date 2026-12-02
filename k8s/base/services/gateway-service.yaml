@@ -72,10 +72,12 @@ spec:
                 configMapKeyRef:
                   name: cce-config
                   key: KEYCLOAK_ISSUER
+            # The gateway's Keycloak client is cce-gateway (it was gateway-service; 06-seed.sh's
+            # keycloak-cce-gateway-client.sh renames it in a realm imported earlier).
             - name: JWT_AUDIENCE
-              value: "gateway-service"
+              value: "cce-gateway"
             - name: JWT_ROLES_CLAIM_PATH
-              value: "resource_access.gateway-service.roles"
+              value: "resource_access.cce-gateway.roles"
             # ---- Basic Auth (OpenHIM -> gateway) ----
             # OpenHIM channel routes can only send Basic auth; the gateway exchanges those creds
             # for a Keycloak token (resource-owner-password grant) via the confidential
@@ -148,7 +150,7 @@ spec:
             - name: KEYCLOAK_REALM
               value: "cce"
             # ---- Keycloak roles for the permissions ----
-            # The gateway keeps the client roles of gateway-service the same as the permission names
+            # The gateway keeps the client roles of cce-gateway the same as the permission names
             # in api_permissions, so a new permission can be given to users as soon as its row is
             # added. It calls Keycloak only when the permissions changed, creates missing roles, and
             # deletes every client role with no rows left, however it was created (Keycloak takes it
@@ -160,6 +162,8 @@ spec:
               value: "true"
             - name: KEYCLOAK_ROLE_SYNC_CLIENT_ID
               value: "gateway-role-sync"
+            - name: KEYCLOAK_ROLES_CLIENT_ID
+              value: "cce-gateway"
             - name: KEYCLOAK_ROLE_SYNC_CLIENT_SECRET
               valueFrom:
                 secretKeyRef:

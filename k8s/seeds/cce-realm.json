@@ -301,7 +301,7 @@
      "attributes": {}
     }
    ],
-   "gateway-service": [
+   "cce-gateway": [
     {
      "id": "16b205d2-817d-49d0-8324-a97dd21187f2",
      "name": "COLLECTOR_EVENTS_WRITE",
@@ -528,7 +528,7 @@
     "default-roles-cce"
    ],
    "clientRoles": {
-    "gateway-service": [
+    "cce-gateway": [
      "COLLECTOR_EVENTS_WRITE",
      "COMPLIANCE_WRITE",
      "HTTPBIN_READ",
@@ -805,7 +805,7 @@
   },
   {
    "id": "6d6bd83b-3af4-4903-b17c-02fbbb5a4633",
-   "clientId": "gateway-service",
+   "clientId": "cce-gateway",
    "name": "",
    "description": "",
    "rootUrl": "",
@@ -1666,7 +1666,7 @@
      "protocolMapper": "oidc-audience-mapper",
      "consentRequired": false,
      "config": {
-      "included.client.audience": "gateway-service",
+      "included.client.audience": "cce-gateway",
       "id.token.claim": "false",
       "lightweight.claim": "false",
       "introspection.token.claim": "true",

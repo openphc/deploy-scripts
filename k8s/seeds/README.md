@@ -21,14 +21,14 @@ Idempotent. Verify: gateway logs `Successfully loaded 5 permissions from databas
 Partial export of the Dev EC2 `cce` realm (client secrets stripped — Keycloak regenerates
 them on import). Contains:
 
-- **`gateway-service`** client (confidential, JWT resource server) with client roles
+- **`cce-gateway`** client (confidential, JWT resource server; called `gateway-service` before) with client roles
   `COLLECTOR_EVENTS_WRITE`, `HTTPBIN_READ`, `HTTPBIN_WRITE` — these match
   `api_permissions.permission_name`.
-- **`gateway-audience`** client scope — an audience mapper that stamps `aud=gateway-service`
-  into access tokens (the gateway requires `JWT_AUDIENCE=gateway-service`).
+- **`gateway-audience`** client scope — an audience mapper that stamps `aud=cce-gateway`
+  into access tokens (the gateway requires `JWT_AUDIENCE=cce-gateway`).
 - **`openhim-emitter-adaptor`** client (service-account / client-credentials flow) whose
-  service account is granted the gateway-service roles, so its tokens carry
-  `resource_access.gateway-service.roles`. This is the token-minting identity.
+  service account is granted the cce-gateway roles, so its tokens carry
+  `resource_access.cce-gateway.roles`. This is the token-minting identity.
 
 Import into a running Keycloak (creates the realm):
 
