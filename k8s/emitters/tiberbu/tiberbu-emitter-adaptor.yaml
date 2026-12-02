@@ -19,6 +19,8 @@ spec:
       containers:
         - name: tiberbu-emitter-adaptor
           # CI (release-1.0.0 branch) pushes v<N> and latest; pin a version with IMAGE_CCE_EMITTER_ADAPTOR.
+          # That is still the Spring Boot 3 build: the release-2.1.0 branch has no image build until
+          # tiberbu-cce-emitter-adaptor#30 adds one (tags release-2.1.0-v<N> / release-2.1.0-latest).
           image: ghcr.io/openphc/tiberbu-cce-emitter-adaptor:latest
           ports:
             - containerPort: 8080

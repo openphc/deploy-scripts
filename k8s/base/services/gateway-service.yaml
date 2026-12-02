@@ -18,7 +18,7 @@ spec:
     spec:
       containers:
         - name: gateway-service
-          image: ghcr.io/openphc/gateway-service:latest
+          image: ghcr.io/openphc/gateway-service:release-2.1.0-latest
           ports:
             - containerPort: 8090
           env:
