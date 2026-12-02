@@ -362,13 +362,15 @@ Keys in `example.env`: `IMAGE_CCE_COLLECTOR_SERVICE`, `IMAGE_CCE_PROTOCOL_SERVIC
   the image names in the overlay's `images:` block, whatever the registry, so `IMAGE_REGISTRY` mirrors work.
   [image-changed.sh](lib-day2.md#image-changedsh) can only check ghcr.io; a mirrored deployment named explicitly is
   reported as "not checked".
-- The template overlay's own tags are mutable: `latest`, and `demo-dev-latest` for the two insights images. The
-  repository README's "Images" table lists the branch each one is built from. apply-image-pins.sh prints a `NOTE`
-  while any image uses a `demo-rw` tag (the Rwanda build). Pin every service for a real deployment.
-- **Insights builds.** `example.env` sets `IMAGE_CCE_INSIGHTS_SERVICE` and `IMAGE_CCE_INSIGHTS_UI` to `demo-dev-latest`:
+- The template overlay pins collector, protocol, matcher, step-sla, intelligence and the two insights images to exact
+  CCE 2.0 builds. Their mutable tags (`latest`, `demo-dev-latest`) now carry the Spring Boot 4 builds made for
+  `release-2.1.0`. Gateway and the openhim emitter keep their branch's `latest`. The repository README's "Images" table
+  lists each tag and its source branch. apply-image-pins.sh prints a `NOTE` while any image uses a `demo-rw` tag (the
+  Rwanda build).
+- **Insights builds.** The template deploys `demo-dev-v4` (service) and `demo-dev-v7` (UI):
   the unbranded `demo-dev` branch build, with step groups. It reads ClickHouse's `step_group_instances`, which
-  cce-data-pipeline `demo-v2` creates, and needs Matcher migration V8. For a
-  real deployment pin `demo-dev-v<N>` or a digest. Other lines: `demo-rw-*` (Rwanda), `demo-tiberbu-*`, `latest`/`v<N>`
+  cce-data-pipeline `demo-v2` creates, and needs Matcher migration V8. Do not use
+  `demo-dev-latest` here: it is now the Spring Boot 4 build. Other lines: `demo-rw-*` (Rwanda), `demo-tiberbu-*`, `latest`/`v<N>`
   (main).
 - **Upgrading an existing environment to the step-group pipeline** (a fresh install needs none of this): follow the
   steps at the top of `data-pipeline/schema/10-step-groups-upgrade.sql` — publication + connector (re-run install.sh),

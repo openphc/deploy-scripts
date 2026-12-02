@@ -29,21 +29,31 @@ the history of `main`.
 
 ## Images
 
-What this branch deploys by default: the template overlay `k8s/overlays/prod/` pins each image to the tag below. Each
-tag is mutable and moves with every CI build of its source branch; every build also gets a fixed `v<N>` tag
-(`demo-dev-v<N>` for insights). Set `IMAGE_*` in your config to pin a tested `v<N>` or `sha256:` digest per environment.
+What this branch deploys by default: the template overlay `k8s/overlays/prod/` pins each image to the tag below. Set
+`IMAGE_*` in your config to pin another tag or a `sha256:` digest per environment.
 
 | Image (`ghcr.io/openphc/…`) | Source repository | Branch | Tag |
 |---|---|---|---|
 | `openhim-cce-emitter-adaptor` | [openhim-cce-emitter-adaptor](https://github.com/openphc/openhim-cce-emitter-adaptor) | `release-1.0.0` | `latest` |
 | `gateway-service` | [gateway-service](https://github.com/openphc/gateway-service) | `main` | `latest` |
-| `cce-collector-service` | [cce-collector-service](https://github.com/openphc/cce-collector-service) | `release-2.0.0` | `latest` |
-| `cce-protocol-service` | [cce-protocol-service](https://github.com/openphc/cce-protocol-service) | `release-2.0.0` | `latest` |
-| `cce-matcher-service` | [cce-matcher-service](https://github.com/openphc/cce-matcher-service) | `release-2.0.0` | `latest` |
-| `cce-step-sla-service` | [cce-step-sla-service](https://github.com/openphc/cce-step-sla-service) | `release-2.0.0` | `latest` |
-| `cce-intelligence-service` | [cce-intelligence-service](https://github.com/openphc/cce-intelligence-service) | `demo` | `latest` |
-| `cce-insights-service` | [cce-insights-service](https://github.com/openphc/cce-insights-service) | `demo-dev` | `demo-dev-latest` |
-| `cce-insights-ui` | [cce-insights-ui](https://github.com/openphc/cce-insights-ui) | `demo-dev` | `demo-dev-latest` |
+| `cce-collector-service` | [cce-collector-service](https://github.com/openphc/cce-collector-service) | `release-2.0.0` | `v27` |
+| `cce-protocol-service` | [cce-protocol-service](https://github.com/openphc/cce-protocol-service) | `release-2.0.0` | `v18` |
+| `cce-matcher-service` | [cce-matcher-service](https://github.com/openphc/cce-matcher-service) | `release-2.0.0` | `v21` |
+| `cce-step-sla-service` | [cce-step-sla-service](https://github.com/openphc/cce-step-sla-service) | `release-2.0.0` | `v9` |
+| `cce-intelligence-service` | [cce-intelligence-service](https://github.com/openphc/cce-intelligence-service) | `demo` | `v8` |
+| `cce-insights-service` | [cce-insights-service](https://github.com/openphc/cce-insights-service) | `demo-dev` | `demo-dev-v4` |
+| `cce-insights-ui` | [cce-insights-ui](https://github.com/openphc/cce-insights-ui) | `demo-dev` | `demo-dev-v7` |
+
+Why the exact tags: since 2026-12-02 the mutable tags of these services carry the Spring Boot 4.2 / Jackson 3 builds
+(CCE-174) made for `release-2.1.0`:
+
+- Collector, protocol, matcher and step-sla build `release-2.0.0` and `release-2.1.0` into one `v<N>` series and one
+  `latest`, whichever line built last. The tags above are the last `release-2.0.0` builds. After a new
+  `release-2.0.0` build, update them here (the CI run log prints "Version tag for this build").
+- Intelligence (`demo`) and insights (`demo-dev`) moved to Spring Boot 4 on those branches. `v8`, `demo-dev-v4` and
+  `demo-dev-v7` are the last builds before that (`demo-dev-v7` differs from `v6` by one code comment).
+- Gateway (`main`) and the openhim emitter (`release-1.0.0`) keep `latest`: their Spring Boot 4 builds go to
+  `release-2.1.0-*` tags only.
 
 The Beckn add-on (`install-beckn.sh`) deploys these as well; it does not go through the overlay, so its versions are set
 with their own `IMAGE_*` keys:
@@ -61,7 +71,7 @@ with their own `IMAGE_*` keys:
 Not images, but part of the same release:
 
 - [cce-common-util](https://github.com/openphc/cce-common-util) `release-2.0.0` is the shared library compiled into
-  collector, protocol, matcher and step-sla. A push to it rebuilds those four services' `latest`.
+  collector, protocol, matcher and step-sla. A push to it rebuilds those four services.
 - [cce-data-pipeline](https://github.com/openphc/cce-data-pipeline) `demo-v2` is fetched by the installer
   (`DATA_PIPELINE_REF`).
 
