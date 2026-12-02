@@ -84,6 +84,8 @@ secretGenerator:
       - CLICKHOUSE_USER=${CLICKHOUSE_USER}
       - CLICKHOUSE_PASSWORD=${CLICKHOUSE_PASSWORD}
       - BASIC_AUTH_CLIENT_SECRET=${BASIC_AUTH_CLIENT_SECRET}
+      # gateway-service Keycloak role sync: secret of client gateway-role-sync. Generated in Infisical.
+      - GATEWAY_ROLE_SYNC_CLIENT_SECRET=${GATEWAY_ROLE_SYNC_CLIENT_SECRET}
       # cce-intelligence-service (RI-63) — SMTP credentials + tier recipients. Recipients are
       # here rather than in cce-config since they're real people's names/addresses, not
       # structural config. Required, no default on the app side — a missing one fails that

@@ -5,7 +5,7 @@
 #
 # Ensures, in realm cce:
 #   - user INSIGHTS_USER (default "insights"), created with password INSIGHTS_PASSWORD (generated into Infisical /keycloak)
-#   - the gateway-service client roles the Insights UI's API calls need: INSIGHTS_READ (/v1/insights/**) and
+#   - the cce-gateway client roles the Insights UI's API calls need: INSIGHTS_READ (/v1/insights/**) and
 #     COMPLIANCE_READ (protocol reads)
 # An EXISTING user's password is never changed, so a password changed in Keycloak survives a re-run (update Infisical too,
 # or show-credentials.sh shows the old one). INSIGHTS_USER=none skips the step. Idempotent.
@@ -44,8 +44,8 @@ st, tok = call("POST", "/realms/master/protocol/openid-connect/token",
 if st != 200: sys.exit(f"  ✗ Keycloak admin login failed (HTTP {st}) — KEYCLOAK_ADMIN_USER/PASSWORD in Infisical must match the master realm")
 T = tok["access_token"]; R = "/admin/realms/cce"
 
-st, cs = call("GET", f"{R}/clients?clientId=gateway-service", token=T)
-gw = (cs or [None])[0] or sys.exit("  ✗ client gateway-service missing from the cce realm")
+st, cs = call("GET", f"{R}/clients?clientId=cce-gateway", token=T)
+gw = (cs or [None])[0] or sys.exit("  ✗ client cce-gateway missing from the cce realm")
 
 user = E["INSIGHTS_USER"]
 # Keycloak 26's default user profile requires first name, last name and e-mail; without them the first sign-in stops at
@@ -75,7 +75,7 @@ missing = []
 for name in ROLES:
     if name in have: continue
     st, r = call("GET", f"{R}/clients/{gw['id']}/roles/{name}", token=T)
-    if st != 200: sys.exit(f"  ✗ client role gateway-service:{name} missing from the cce realm (HTTP {st})")
+    if st != 200: sys.exit(f"  ✗ client role cce-gateway:{name} missing from the cce realm (HTTP {st})")
     missing.append(r)
 if missing:
     st, _ = call("POST", f"{R}/users/{u['id']}/role-mappings/clients/{gw['id']}", missing, T)

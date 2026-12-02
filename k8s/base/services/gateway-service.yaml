@@ -72,10 +72,12 @@ spec:
                 configMapKeyRef:
                   name: cce-config
                   key: KEYCLOAK_ISSUER
+            # The gateway's Keycloak client is cce-gateway (it was gateway-service; 06-seed.sh's
+            # keycloak-cce-gateway-client.sh renames it in a realm imported earlier).
             - name: JWT_AUDIENCE
-              value: "gateway-service"
+              value: "cce-gateway"
             - name: JWT_ROLES_CLAIM_PATH
-              value: "resource_access.gateway-service.roles"
+              value: "resource_access.cce-gateway.roles"
             # ---- Basic Auth (OpenHIM -> gateway) ----
             # OpenHIM channel routes can only send Basic auth; the gateway exchanges those creds
             # for a Keycloak token (resource-owner-password grant) via the confidential
@@ -147,21 +149,42 @@ spec:
               value: "http://keycloak:8080/auth"
             - name: KEYCLOAK_REALM
               value: "cce"
+            # ---- Keycloak roles for the permissions ----
+            # The gateway keeps the client roles of cce-gateway the same as the permission names
+            # in api_permissions, so a new permission can be given to users as soon as its row is
+            # added. It calls Keycloak only when the permissions changed, creates missing roles, and
+            # deletes every client role with no rows left, however it was created (Keycloak takes it
+            # from every user who has it). Emptying the table deletes nothing. It logs in as the
+            # service account of gateway-role-sync, which keycloak-gateway-role-sync.sh (06-seed.sh)
+            # creates with this secret. Without the secret the sync stays off and the gateway logs a
+            # warning.
+            - name: KEYCLOAK_ROLE_SYNC_ENABLED
+              value: "true"
+            - name: KEYCLOAK_ROLE_SYNC_CLIENT_ID
+              value: "gateway-role-sync"
+            - name: KEYCLOAK_ROLES_CLIENT_ID
+              value: "cce-gateway"
+            - name: KEYCLOAK_ROLE_SYNC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: cce-secrets
+                  key: GATEWAY_ROLE_SYNC_CLIENT_SECRET
+                  # optional so the gateway still starts in an env whose overlay or Infisical does
+                  # not have this key yet; the role sync is off until it is set.
+                  optional: true
+            # Read only by gateway images before the role sync above (gateway-service PR #14). Their
+            # old sync endpoint (POST /api/permissions/sync-to-keycloak) stays off. Remove these four
+            # once every environment runs the newer image.
             - name: KEYCLOAK_TARGET_REALM
               value: "cce"
             - name: KEYCLOAK_ADMIN_CLIENT_ID
               value: "admin-cli"
-            # The Keycloak admin user and password are no longer given to the gateway.
-            # They were used only by the permission sync (POST /api/permissions/sync-to-keycloak),
-            # which creates and deletes realm roles. CCE does not call it, so it stays off.
-            # To turn it on later: create a service-account client in the "cce" realm with the
-            # "manage-realm" role, then set KEYCLOAK_ADMIN_CLIENT_ID, KEYCLOAK_ADMIN_CLIENT_SECRET
-            # (from cce-secrets) and PERMISSION_SYNC_ENABLED=true.
             - name: PERMISSION_SYNC_ENABLED
               value: "false"
             # ---- Authorization ----
             - name: AUTHORIZATION_ENABLED
               value: "true"
+            # Read only by gateway images before PR #14, which always load the permissions.
             - name: LOAD_PERMISSIONS_FROM_DATABASE_ON_STARTUP
               value: "true"
             - name: MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE
