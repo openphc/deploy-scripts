@@ -42,6 +42,9 @@ bash "$HERE/03-install-kafka-connect.sh" "$ENVCODE"
 echo "########## 3b. Monitoring exporters for native Postgres/Kafka ##########"
 bash "$HERE/07-monitoring-exporters.sh" "$ENVCODE"
 
+echo "########## 3c. Log retention (LOG_RETENTION_DAYS=${LOG_RETENTION_DAYS:-15}) ##########"
+sudo env LOG_RETENTION_DAYS="${LOG_RETENTION_DAYS:-15}" CH_TCP_PORT="${CH_TCP_PORT:-9000}" bash "$HERE/log-retention.sh" install
+
 echo "########## 4. Kubernetes services ($NS namespace) ##########"
 SECRET_SNAP="$(mktemp)"
 bash "$HERE/../rollout-changed.sh" "$NS" "$SECRET_SNAP" capture
