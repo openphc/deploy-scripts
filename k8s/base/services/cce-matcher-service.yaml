@@ -21,7 +21,7 @@ spec:
     spec:
       containers:
         - name: cce-matcher-service
-          image: ghcr.io/openphc/cce-matcher-service:latest
+          image: ghcr.io/openphc/cce-matcher-service:v23
           ports:
             - containerPort: 8080
           env:

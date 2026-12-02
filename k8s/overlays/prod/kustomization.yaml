@@ -246,26 +246,29 @@ patches:
     patch: |
       - {op: replace, path: /spec/ports/0/targetPort, value: 9101}
 
-# Mutable tags, one per source branch (README "Images"). Pin v<N> / a digest per env with IMAGE_* in the config.
+# The release-2.1.0 builds (README "Images"). gateway, openhim emitter and insights: the source branch's own mutable
+# tag. collector, protocol, matcher, step-sla: an exact v<N>, because their release-2.0.0 and release-2.1.0 builds share
+# one v<N> series and one `latest` (whichever line built last). Bump those four after a new release-2.1.0 build.
+# Pin per env with IMAGE_* in the config.
 images:
   - name: ghcr.io/openphc/cce-collector-service
     newName: ghcr.io/openphc/cce-collector-service
-    newTag: latest
+    newTag: v28
   - name: ghcr.io/openphc/cce-protocol-service
     newName: ghcr.io/openphc/cce-protocol-service
-    newTag: latest
+    newTag: v20
   - name: ghcr.io/openphc/cce-matcher-service
     newName: ghcr.io/openphc/cce-matcher-service
-    newTag: latest
+    newTag: v23
   - name: ghcr.io/openphc/cce-intelligence-service
     newName: ghcr.io/openphc/cce-intelligence-service
     newTag: latest
   - name: ghcr.io/openphc/gateway-service
     newName: ghcr.io/openphc/gateway-service
-    newTag: latest
+    newTag: release-2.1.0-latest
   - name: ghcr.io/openphc/openhim-cce-emitter-adaptor
     newName: ghcr.io/openphc/openhim-cce-emitter-adaptor
-    newTag: latest
+    newTag: release-2.1.0-latest
   # Insights: demo-dev-latest is built from the insights repos' demo-dev branch (unbranded, step groups;
   # needs cce-data-pipeline demo-v2). The source branch of every image is in the repository README.
   - name: ghcr.io/openphc/cce-insights-service
@@ -276,7 +279,7 @@ images:
     newTag: demo-dev-latest
   - name: ghcr.io/openphc/cce-step-sla-service
     newName: ghcr.io/openphc/cce-step-sla-service
-    newTag: latest
+    newTag: v10
 
 commonLabels:
   environment: prod
