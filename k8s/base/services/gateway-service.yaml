@@ -153,9 +153,8 @@ spec:
             # It calls Keycloak only when the permissions changed, creates missing roles, and deletes
             # a role it created once its permission has no rows left (Keycloak takes it from every
             # user who has it; other roles are never deleted). It logs in as the service account of
-            # gateway-role-sync, which
-            # keycloak-gateway-role-sync.sh (06-seed.sh) creates with this secret. Without the secret
-            # the sync stays off and the gateway logs a warning.
+            # gateway-role-sync, which keycloak-gateway-role-sync.sh (06-seed.sh) creates with this
+            # secret. Without the secret the sync stays off and the gateway logs a warning.
             - name: KEYCLOAK_ROLE_SYNC_ENABLED
               value: "true"
             - name: KEYCLOAK_ROLE_SYNC_CLIENT_ID
