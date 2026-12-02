@@ -66,8 +66,6 @@ spec:
               value: "30"
             - name: CCE_COLLECTOR_MAX_PAYLOAD_SIZE
               value: "1048576"
-            - name: CCE_COLLECTOR_FHIR_STRICT_VALIDATION
-              value: "false"
             # 2.0.0 collector reads CCE_KAFKA_TOPICS_INBOUND_EVENTS (1.x read CCE_COLLECTOR_KAFKA_TOPICS_INBOUND)
             - name: CCE_KAFKA_TOPICS_INBOUND_EVENTS
               value: "cce.events.inbound"
