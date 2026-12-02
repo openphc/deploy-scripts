@@ -24,7 +24,7 @@ spec:
     spec:
       containers:
         - name: cce-step-sla-service
-          image: ghcr.io/openphc/cce-step-sla-service:latest
+          image: ghcr.io/openphc/cce-step-sla-service:v10
           ports:
             - containerPort: 8092
           env:

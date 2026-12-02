@@ -18,7 +18,7 @@ spec:
     spec:
       containers:
         - name: cce-collector-service
-          image: ghcr.io/openphc/cce-collector-service:latest
+          image: ghcr.io/openphc/cce-collector-service:v28
           ports:
             - containerPort: 8080
           env:
