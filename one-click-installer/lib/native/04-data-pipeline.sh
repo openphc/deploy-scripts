@@ -12,6 +12,8 @@
 # CH_HTTP / CONNECT_URL default to STANDARD ports (8123 / 8083) — correct for a dedicated machine.
 # PROD's wrapper overrides both to its historical shifted values (8124 / 8086).
 #
+#   - Step 5 pre-creates every CDC topic and installs cce-ch-kafka-watchdog.timer (ch-kafka-watchdog.sh, next to this script).
+#
 # Run AFTER 01–03 and AFTER ccedb has the CCE tables (created by the services on first start).
 set -euo pipefail
 
@@ -36,7 +38,7 @@ export POSTGRES_HOST="localhost"
 export POSTGRES_PORT="${POSTGRES_PORT:-5432}"
 export POSTGRES_DATABASE="$PG_DB"; export POSTGRES_READ_ONLY_USER POSTGRES_READ_ONLY_PASSWORD
 
-echo "=== [$ENVCODE 1/4] ClickHouse analytics schema (HTTP $CH_HTTP) ==="
+echo "=== [$ENVCODE 1/5] ClickHouse analytics schema (HTTP $CH_HTTP) ==="
 CH_USER="$CH_USER" CLICKHOUSE_PASSWORD="$CLICKHOUSE_PASSWORD" CH_HTTP="$CH_HTTP" \
   python3 - "$DP/schema" <<'PY'
 import sys, os, urllib.request, urllib.parse
@@ -104,7 +106,7 @@ for f in files:
 sys.exit(1 if failed else 0)
 PY
 
-echo "=== [$ENVCODE 2/4] PostgreSQL logical replication (native, as postgres superuser) ==="
+echo "=== [$ENVCODE 2/5] PostgreSQL logical replication (native, as postgres superuser) ==="
 # The CDC tables are created by the CCE services' own migrations, so wait for them — a fixed sleep was enough only while the
 # images were already cached; on a genuinely fresh machine the pods were still pulling images, every ALTER/PUBLICATION hit
 # "relation does not exist" and the connector came up FAILED. The list is read from the CDC SQL itself, so it tracks the schema.
@@ -138,7 +140,7 @@ sudo -u postgres psql -d "$PG_DB" \
 sudo -u postgres psql -d "$PG_DB" \
   -c "GRANT pg_read_all_stats TO ${PG_USER};"
 
-echo "=== [$ENVCODE 3/4] activate wal_level=logical (restart only if not already logical) ==="
+echo "=== [$ENVCODE 3/5] activate wal_level=logical (restart only if not already logical) ==="
 WAL=$(sudo -u postgres psql -d "$PG_DB" -tAc 'SHOW wal_level' 2>/dev/null | tr -d '[:space:]')
 if [ "$WAL" != "logical" ]; then
   sudo systemctl restart postgresql
@@ -148,7 +150,7 @@ else
 fi
 echo "  wal_level=$(sudo -u postgres psql -d "$PG_DB" -tAc 'SHOW wal_level')"
 
-echo "=== [$ENVCODE 4/4] register Debezium connector (REST $CONNECT_URL) ==="
+echo "=== [$ENVCODE 4/5] register Debezium connector (REST $CONNECT_URL) ==="
 for i in $(seq 1 40); do curl -sf "$CONNECT_URL/connectors" >/dev/null 2>&1 && break; sleep 3; done
 PAYLOAD="$(envsubst < "$DP/connectors/debezium-postgres-source.json")"
 NAME="$(printf '%s' "$PAYLOAD" | python3 -c 'import sys,json;print(json.load(sys.stdin)["name"])')"
@@ -162,3 +164,30 @@ else
 fi
 sleep 5
 curl -s "$CONNECT_URL/connectors/$NAME/status" | python3 -m json.tool 2>/dev/null | grep -iE 'state' | head
+
+echo "=== [$ENVCODE 5/5] pre-create the CDC topics + ClickHouse Kafka-queue watchdog ==="
+# Debezium creates a table's topic only with its first change, so a table that is still empty (action_definition,
+# receiver_adaptor, … on a new environment) has no topic. Its ClickHouse queue then logs "Can't get assignment" twice a second
+# for as long as the table stays empty (a reference UAT reached a 1 GB clickhouse-server.err.log), and a watchdog could not
+# tell it from a queue that is really stuck. Create every topic up front, the way the connector would (topic.creation.*).
+KAFKA_HOME="${KAFKA_HOME:-/opt/kafka}"
+KAFKA_LOCAL_BOOTSTRAP="${KAFKA_LOCAL_BOOTSTRAP:-localhost:9092}"
+CDC_TOPICS="$(printf '%s' "$PAYLOAD" | python3 -c '
+import sys, json
+c = json.load(sys.stdin)["config"]
+for t in c.get("table.include.list", "").split(","):
+    if t.strip():
+        print(c["topic.prefix"] + "." + t.strip(), c.get("topic.creation.default.partitions", "1"), c.get("topic.creation.default.replication.factor", "1"))
+')"
+while read -r topic parts rf; do
+  [ -n "$topic" ] || continue
+  [ "$rf" = -1 ] && rf=1; [ "$parts" = -1 ] && parts=1   # -1 = broker default; this is a single-broker machine
+  "$KAFKA_HOME/bin/kafka-topics.sh" --bootstrap-server "$KAFKA_LOCAL_BOOTSTRAP" --create --if-not-exists \
+      --topic "$topic" --partitions "$parts" --replication-factor "$rf" 2>/dev/null | grep -E '^Created' | sed 's/^/  /' || true
+done <<< "$CDC_TOPICS"
+EXISTING="$("$KAFKA_HOME/bin/kafka-topics.sh" --bootstrap-server "$KAFKA_LOCAL_BOOTSTRAP" --list 2>/dev/null || true)"
+echo "  CDC topics present: $(awk '{print $1}' <<< "$CDC_TOPICS" | grep -cxF -f <(printf '%s\n' "$EXISTING") || true) of $(grep -c . <<< "$CDC_TOPICS")"
+
+# A queue that lost its partition assignment (seen after the broker was briefly fenced) never gets it back on its own.
+sudo env CH_TCP_PORT="${CH_TCP_PORT:-9000}" CH_DATABASE=cce_analytics KAFKA_HOME="$KAFKA_HOME" KAFKA_BOOTSTRAP="$KAFKA_LOCAL_BOOTSTRAP" \
+  bash "$HERE/ch-kafka-watchdog.sh" install

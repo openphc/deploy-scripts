@@ -62,6 +62,11 @@ sudo tee "/etc/clickhouse-server/config.d/cce-${ENVCODE}.xml" >/dev/null <<EOF
   <interserver_http_port>${CH_INTERSERVER_PORT}</interserver_http_port>
   <mysql_port remove="remove"/>
   <postgresql_port remove="remove"/>
+  <!-- The package default is "trace": on a reference UAT that rotated a 1 GB clickhouse-server.log every 4-5 hours (about
+       5 GB written a day to the disk Kafka and PostgreSQL share). For debugging, raise it here; ClickHouse reloads it live. -->
+  <logger>
+    <level>information</level>
+  </logger>
   <prometheus>
     <endpoint>/metrics</endpoint>
     <port>${CH_METRICS_PORT}</port>
@@ -76,6 +81,36 @@ sudo tee "/etc/clickhouse-server/config.d/cce-${ENVCODE}.xml" >/dev/null <<EOF
   </named_collections>
 </clickhouse>
 EOF
+
+# ClickHouse's own system log tables (text_log, query_log, trace_log, …) have no TTL in the package config, apart from a few
+# (30 days, 3 days): on a reference UAT they had grown to 36 GB in four weeks, 23 GB of it text_log at "trace" level. Give every
+# enabled one a TTL of LOG_RETENTION_DAYS (a shorter package TTL is kept) and log only "information" into text_log.
+# The TTLs apply at the restart below; ClickHouse then renames each changed table to <name>_<N> and starts a new one.
+# log-retention.sh drops a renamed table once all its rows are older than LOG_RETENTION_DAYS.
+RET_DAYS="${LOG_RETENTION_DAYS:-15}"
+echo "  system log tables: keep ${RET_DAYS} days, text_log at information"
+sudo cat /etc/clickhouse-server/config.xml | python3 -c '
+import sys, re, xml.etree.ElementTree as ET
+days = int(sys.argv[1])
+root = ET.fromstring(sys.stdin.read())
+out = []
+for el in root:
+    if not isinstance(el.tag, str) or not el.tag.endswith("_log") or el.find("database") is None:
+        continue   # not a system log, or disabled
+    inner = ""
+    m = re.search(r"INTERVAL\s+(\d+)\s+DAY", el.findtext("ttl") or "", re.I)
+    # A log defined with its own <engine> (the package does it for opentelemetry_span_log) refuses a <ttl>: ClickHouse then
+    # does not start at all ("TTL parameters should be specified directly inside engine"). Those keep the package setting.
+    if el.find("engine") is None and not (m and int(m.group(1)) <= days):
+        inner += "<ttl>event_date + INTERVAL %d DAY DELETE</ttl>" % days
+    if el.tag == "text_log":
+        inner += "<level>information</level>"
+    if inner:
+        out.append("  <%s>%s</%s>" % (el.tag, inner, el.tag))
+print("<clickhouse>\n  <!-- Written by one-click-installer 02-install-clickhouse.sh on every run (LOG_RETENTION_DAYS=%d). -->" % days)
+print("\n".join(out))
+print("</clickhouse>")
+' "$RET_DAYS" | sudo tee /etc/clickhouse-server/config.d/cce-system-log-retention.xml >/dev/null
 
 echo "=== [$ENVCODE 3/4] pipeline user (password as sha256_hex) ==="
 CH_PW_SHA=$(printf '%s' "$CLICKHOUSE_PASSWORD" | sha256sum | cut -d' ' -f1)
@@ -118,11 +153,29 @@ sudo chmod 640 /etc/clickhouse-server/users.d/zz-cce-default-user-localhost.xml
 echo "=== [$ENVCODE 4/4] enable + start ==="
 sudo systemctl daemon-reload
 sudo systemctl enable clickhouse-server
-sudo systemctl restart clickhouse-server
-for i in $(seq 1 30); do
-  curl -sf "http://localhost:${CH_HTTP_PORT}/ping" >/dev/null 2>&1 && { echo "  ClickHouse up (HTTP $CH_HTTP_PORT)"; break; }
-  sleep 2
-done
+# not fatal here: a server that does not come up is handled below (the restart job fails when it keeps exiting)
+sudo systemctl restart clickhouse-server || true
+ch_up() {
+  for _ in $(seq 1 30); do curl -sf "http://localhost:${CH_HTTP_PORT}/ping" >/dev/null 2>&1 && return 0; sleep 2; done; return 1
+}
+if ch_up; then
+  echo "  ClickHouse up (HTTP $CH_HTTP_PORT)"
+elif [ -f /etc/clickhouse-server/config.d/cce-system-log-retention.xml ]; then
+  # A system-log setting this ClickHouse version rejects stops the server from starting. Keep ClickHouse running without
+  # the retention file, and say so: the system log tables then grow without a TTL until it is fixed.
+  RET_BAD="/etc/clickhouse-server/cce-system-log-retention.xml.rejected-$(date +%Y%m%d%H%M%S)"
+  sudo mv /etc/clickhouse-server/config.d/cce-system-log-retention.xml "$RET_BAD"
+  sudo systemctl reset-failed clickhouse-server 2>/dev/null || true
+  sudo systemctl restart clickhouse-server || true
+  if ch_up; then
+    echo "  WARNING: ClickHouse did not start with the system-log retention settings; it runs without them. Moved to $RET_BAD"
+    echo "           (see /var/log/clickhouse-server/clickhouse-server.err.log)"
+  else
+    echo "  ERROR: ClickHouse does not answer on HTTP $CH_HTTP_PORT — see /var/log/clickhouse-server/clickhouse-server.err.log"
+  fi
+else
+  echo "  ERROR: ClickHouse does not answer on HTTP $CH_HTTP_PORT — see /var/log/clickhouse-server/clickhouse-server.err.log"
+fi
 
 echo ""
 echo "Verify: curl -s 'http://localhost:${CH_HTTP_PORT}/?user=${CH_USER}&password=****' --data-binary 'SELECT version()'"
