@@ -150,8 +150,10 @@ spec:
             # ---- Keycloak roles for the permissions ----
             # The gateway makes each permission name in api_permissions a client role of
             # gateway-service, so a new permission can be given to users as soon as its row is added.
-            # It calls Keycloak only when the permissions changed, creates missing roles and never
-            # deletes one. It logs in as the service account of gateway-role-sync, which
+            # It calls Keycloak only when the permissions changed, creates missing roles, and deletes
+            # a role it created once its permission has no rows left (Keycloak takes it from every
+            # user who has it; other roles are never deleted). It logs in as the service account of
+            # gateway-role-sync, which
             # keycloak-gateway-role-sync.sh (06-seed.sh) creates with this secret. Without the secret
             # the sync stays off and the gateway logs a warning.
             - name: KEYCLOAK_ROLE_SYNC_ENABLED

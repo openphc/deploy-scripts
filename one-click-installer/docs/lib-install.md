@@ -358,7 +358,9 @@ after changing `GATEWAY_ROLE_SYNC_CLIENT_SECRET`.
   `cce-secrets` literals (as in `k8s/overlays/prod`). Until then the gateway starts with the sync off and logs
   `KEYCLOAK_ROLE_SYNC_CLIENT_SECRET is empty`.
 - The role sync needs a gateway image that has it (gateway-service PR #14). Older images ignore these settings.
-- The gateway never deletes a role. Remove an unused one by hand (realm `cce` → Clients → gateway-service → Roles).
+- The gateway deletes a role it created (attribute `managed-by` = `gateway-role-sync`) once that permission has no rows
+  left in `api_permissions`; Keycloak then takes it away from every user and group that has it. Roles from the realm
+  import or made by hand are never deleted: remove an unused one by hand (realm `cce` → Clients → gateway-service → Roles).
 
 ---
 
