@@ -1,10 +1,10 @@
-# CCE 2.0 deployment (release-2.0.0-beckn)
+# CCE 2.1 deployment (release-2.1.0-beckn)
 
-This branch holds only what the **one-click installer** needs to stand up a complete CCE 2.0 environment on one Ubuntu
+This branch holds only what the **one-click installer** needs to stand up a complete CCE 2.1 environment on one Ubuntu
 machine: native PostgreSQL, Kafka, Kafka Connect/Debezium and ClickHouse, the CCE services on k3s, Keycloak, Infisical,
 Prometheus/Grafana and Portainer.
 
-This is `release-2.0.0` plus the **Beckn add-on**: `install-beckn.sh` puts CCE, OpenHIM and OpenMRS on a network, each
+This is `release-2.1.0` plus the **Beckn add-on**: `install-beckn.sh` puts CCE, OpenHIM and OpenMRS on a network, each
 behind its own ONIX adapter, so that clinical events travel OpenMRS → HIE → CCE and care alerts CCE → OpenMRS as signed
 Sygnal messages (the CCE profile). The Spice ↔ OpenMRS health referrals stay on standard Beckn. Start with
 [beckn-demo-setup.md](one-click-installer/docs/beckn-demo-setup.md) (architecture and demo) and
@@ -82,14 +82,15 @@ Not images, but part of the same release:
 ## Install or update an environment
 
 ```bash
-git clone -b release-2.0.0-beckn https://github.com/openphc/deploy-scripts.git
+git clone -b release-2.1.0-beckn https://github.com/openphc/deploy-scripts.git
 cd deploy-scripts
 cp one-click-installer/config/example.env one-click-installer/config/<env>.env   # edit: ENVCODE, EMITTER_ADAPTOR, image tags, …
 sudo bash one-click-installer/install.sh --config one-click-installer/config/<env>.env
 ```
 
 To update an installed environment: `git pull`, then run the same `install.sh` command again. Re-runs are safe and
-keep existing data and secrets.
+keep existing data and secrets. An environment installed from `release-2.0.0` or `release-2.0.0-beckn` needs a few more steps: see
+[upgrade-2.0-to-2.1.md](one-click-installer/docs/upgrade-2.0-to-2.1.md).
 
 To add the Beckn participants afterwards (the config needs `INGRESS_HOST`, `ACME_EMAIL` and the `BECKN_*` keys):
 

@@ -23,6 +23,8 @@ how to check it worked.
 - [beckn.md](beckn.md) — the Beckn add-on reference (`install-beckn.sh`; CCE flows on Sygnal, Spice referrals on Beckn):
   what it deploys, config keys, identities and the registry, secrets, timeouts, copying an OpenMRS, day-2 tasks,
   troubleshooting.
+- [upgrade-2.0-to-2.1.md](upgrade-2.0-to-2.1.md) — moving an environment installed from `release-2.0.0(-beckn)` to
+  `release-2.1.0(-beckn)`, the Beckn add-on included: what changes, the steps, how to verify and how to roll back.
 
 ## Phase → scripts it runs
 

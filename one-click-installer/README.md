@@ -12,7 +12,8 @@ sudo bash one-click-installer/install.sh --config one-click-installer/config/<en
 `--yes` skips the two confirmation prompts (for automation). A fresh machine takes about 40 minutes — most of it image pulls
 and the Kafka download (see Troubleshooting).
 
-Deploys **CCE 2.0** (protocol / matcher / step-sla). Verified end to end on a freshly wiped Ubuntu 26.04 VM, 2026-10-28.
+Deploys **CCE 2.1** (protocol / matcher / step-sla; the Spring Boot 4.2 builds). The installer was verified end to end on a
+freshly wiped Ubuntu 26.04 VM on 2026-10-28, with the 2.0 images; the 2.1 images have not had a full install run yet.
 
 **Beckn add-on:** `install-beckn.sh` adds network participants to an installed machine — CCE's bridge, and optionally
 OpenHIM and OpenMRS with their adaptors, each behind its own ONIX adapter (Sygnal for the CCE flows; OpenMRS keeps a Beckn
