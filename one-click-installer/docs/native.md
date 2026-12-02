@@ -423,7 +423,8 @@ realm, its login theme, the emitter's inbound Basic authentication, and optional
 **Reads.** `POSTGRES_PASSWORD`, `KEYCLOAK_ADMIN_PASSWORD` (required). `POSTGRES_USER`, `POSTGRES_DB`,
 `KEYCLOAK_ADMIN_USER` (`admin`), `KC_PF_PORT` (18080), `PROTOCOL_FILE`, `PROTOCOL_LOAD_URL`, `PROTOCOL_AUTH`,
 `KEYCLOAK_THEME_DIR` (message only), the `BASIC_AUTH_*` and `EMITTER_INBOUND_*` keys (passed to
-[keycloak-inbound-basic.sh](lib-install.md#keycloak-inbound-basicsh)), `INSIGHTS_USER` / `INSIGHTS_PASSWORD` (passed to
+[keycloak-inbound-basic.sh](lib-install.md#keycloak-inbound-basicsh)), `GATEWAY_ROLE_SYNC_CLIENT_SECRET` (passed to
+[keycloak-gateway-role-sync.sh](lib-install.md#keycloak-gateway-role-syncsh)), `INSIGHTS_USER` / `INSIGHTS_PASSWORD` (passed to
 [keycloak-insights-user.sh](lib-install.md#keycloak-insights-usersh)). Files `k8s/seeds/api_permissions.sql` and
 `k8s/seeds/cce-realm.json`. The emitter is read from the overlay ([emitter-lib.sh](lib-install.md#emitter-libsh)).
 
@@ -436,7 +437,10 @@ realm, its login theme, the emitter's inbound Basic authentication, and optional
 2. Waits up to 10 minutes for the `keycloak` rollout. Port-forwards `svc/keycloak` to `localhost:18080` (log
    `/tmp/kc-pf-<env>.log`), gets an admin token, imports `cce-realm.json` if realm `cce` does not exist (the file sets
    `loginTheme: cce-insights-theme`), then sets the realm's `loginTheme` to `cce-insights-theme` again (this covers a
-   realm imported before the file had it, or with the old theme name `insights-ui-theme`), and runs [keycloak-inbound-basic.sh](lib-install.md#keycloak-inbound-basicsh) and
+   realm imported before the file had it, or with the old theme name `insights-ui-theme`), and runs
+   [keycloak-cce-gateway-client.sh](lib-install.md#keycloak-cce-gateway-clientsh) (renames the gateway's client
+   `gateway-service` to `cce-gateway` in a realm imported earlier), [keycloak-inbound-basic.sh](lib-install.md#keycloak-inbound-basicsh),
+   [keycloak-gateway-role-sync.sh](lib-install.md#keycloak-gateway-role-syncsh) (the client of the gateway's role sync) and
    [keycloak-insights-user.sh](lib-install.md#keycloak-insights-usersh) (the default Insights sign-in user).
 3. If `PROTOCOL_FILE` and `PROTOCOL_LOAD_URL` are both set: reads the PlanDefinition's `url` and `version`, lists the
    loaded protocols (`GET <PROTOCOL_LOAD_URL>?size=500`). If that `url|version` is already loaded, prints

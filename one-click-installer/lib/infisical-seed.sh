@@ -85,6 +85,9 @@ SPEC=(
   "BASIC_AUTH_CLIENT_SECRET:/keycloak:secret"
   "EMITTER_INBOUND_USER:/keycloak:default:${EMITTER_ADAPTOR:-openhim}-emitter-inbound"
   "EMITTER_INBOUND_PASSWORD:/keycloak:secret"
+  # The gateway's Keycloak role sync logs in as client gateway-role-sync with this secret (keycloak-gateway-role-sync.sh
+  # creates the client with it). Only the gateway and Keycloak use it.
+  "GATEWAY_ROLE_SYNC_CLIENT_SECRET:/keycloak:secret"
   # The default Insights sign-in user (keycloak-insights-user.sh; read-only roles). "none" = do not create one.
   "INSIGHTS_USER:/keycloak:default:insights"
   "INSIGHTS_PASSWORD:/keycloak:secret"

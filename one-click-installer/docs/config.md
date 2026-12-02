@@ -565,6 +565,7 @@ organisation only.
 | `BASIC_AUTH_CLIENT_SECRET` | /keycloak | secret | generated |
 | `EMITTER_INBOUND_USER` | /keycloak | default | `<EMITTER_ADAPTOR>-emitter-inbound` |
 | `EMITTER_INBOUND_PASSWORD` | /keycloak | secret | generated |
+| `GATEWAY_ROLE_SYNC_CLIENT_SECRET` | /keycloak | secret | generated (client `gateway-role-sync` of the gateway's Keycloak role sync) |
 | `INSIGHTS_USER` | /keycloak | default | `insights` (the default Insights sign-in user; `none` = do not create one) |
 | `INSIGHTS_PASSWORD` | /keycloak | secret | generated |
 | `GRAFANA_ADMIN_USER` | /grafana | default | `admin` |

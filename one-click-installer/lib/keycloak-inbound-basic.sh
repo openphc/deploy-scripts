@@ -5,8 +5,8 @@
 # The source system (OpenHIM, tibERbu, ...) calls POST https://<host>/v1/<emitter-deployment>/inbound with
 # "Authorization: Basic <user:password>". The gateway (BASIC_AUTH_ENABLED=true) exchanges that for a token with a password
 # grant through the client BASIC_AUTH_CLIENT_ID + BASIC_AUTH_CLIENT_SECRET, and api_permissions lets EMITTER_INBOUND_WRITE
-# (a gateway-service client role) through. Ensures:
-#   - client role gateway-service:EMITTER_INBOUND_WRITE
+# (a cce-gateway client role) through. Ensures:
+#   - client role cce-gateway:EMITTER_INBOUND_WRITE
 #   - client <BASIC_AUTH_CLIENT_ID> (confidential, password grant only), its secret = Infisical's BASIC_AUTH_CLIENT_SECRET
 #     (the gateway is that secret's only consumer, so Keycloak follows Infisical)
 #   - user EMITTER_INBOUND_USER holding the role, created with EMITTER_INBOUND_PASSWORD. An EXISTING user's password is never
@@ -53,13 +53,13 @@ def client(cid):
     st, cs = call("GET", f"{R}/clients?clientId={urllib.parse.quote(cid)}", token=T)
     return cs[0] if st == 200 and cs else None
 
-gw = client("gateway-service") or sys.exit("  ✗ client gateway-service missing from the cce realm")
+gw = client("cce-gateway") or sys.exit("  ✗ client cce-gateway missing from the cce realm")
 role = E["ROLE"]
 if call("GET", f"{R}/clients/{gw['id']}/roles/{role}", token=T)[0] == 404:
     call("POST", f"{R}/clients/{gw['id']}/roles", {"name": role, "description": "Post inbound events to the emitter adaptor"}, T)
-    print(f"  created role gateway-service:{role}")
+    print(f"  created role cce-gateway:{role}")
 else:
-    print(f"  role gateway-service:{role}: present")
+    print(f"  role cce-gateway:{role}: present")
 
 cid, secret = E["BASIC_AUTH_CLIENT_ID"], E["BASIC_AUTH_CLIENT_SECRET"]
 c = client(cid)

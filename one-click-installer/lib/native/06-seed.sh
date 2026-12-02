@@ -68,8 +68,12 @@ fi
 code=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $TOK" -H 'Content-Type: application/json' \
   -X PUT "$KC/admin/realms/cce" -d '{"loginTheme":"cce-insights-theme"}')
 echo "  login theme cce-insights-theme (from ${KEYCLOAK_THEME_DIR:-keycloak-themes/cce-insights-theme/dev}) HTTP=$code"
+# The gateway's client is cce-gateway (it was gateway-service): rename it, and the audience, in a realm imported earlier.
+bash "$HERE/../keycloak-cce-gateway-client.sh" "$ENVCODE"
 # The emitter's inbound HTTP Basic auth: client role, the gateway's password-grant client and the inbound user.
 bash "$HERE/../keycloak-inbound-basic.sh" "$ENVCODE"
+# The client the gateway's Keycloak role sync logs in as (it keeps the cce-gateway client roles the same as api_permissions).
+bash "$HERE/../keycloak-gateway-role-sync.sh" "$ENVCODE"
 # The default Insights sign-in user (INSIGHTS_USER / INSIGHTS_PASSWORD; tools/show-credentials.sh prints them).
 bash "$HERE/../keycloak-insights-user.sh" "$ENVCODE"
 
