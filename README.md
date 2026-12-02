@@ -60,14 +60,15 @@ Not images, but part of the same release:
 ## Install or update an environment
 
 ```bash
-git clone -b release-2.0.0 https://github.com/openphc/deploy-scripts.git
+git clone -b release-2.1.0 https://github.com/openphc/deploy-scripts.git
 cd deploy-scripts
 cp one-click-installer/config/example.env one-click-installer/config/<env>.env   # edit: ENVCODE, EMITTER_ADAPTOR, image tags, …
 sudo bash one-click-installer/install.sh --config one-click-installer/config/<env>.env
 ```
 
 To update an installed environment: `git pull`, then run the same `install.sh` command again. Re-runs are safe and
-keep existing data and secrets.
+keep existing data and secrets. An environment installed from `release-2.0.0` needs a few more steps: see
+[upgrade-2.0-to-2.1.md](one-click-installer/docs/upgrade-2.0-to-2.1.md).
 
 Every login (Infisical, Keycloak, Grafana, Portainer, databases, emitter inbound) is printed by
 `sudo bash one-click-installer/tools/show-credentials.sh <env> [--reveal]`.
