@@ -50,7 +50,8 @@ spec:
     spec:
       containers:
         - name: openhim-cce-emitter-adaptor
-          # CI (demo-beckn branch) pushes demo-beckn-v<N> and demo-beckn-latest. Pin with IMAGE_OPENHIM_BECKN_EMITTER_ADAPTOR.
+          # CI (demo-beckn branch) pushes demo-beckn-v<N> and demo-beckn-latest. Pin with IMAGE_OPENHIM_BECKN_EMITTER_ADAPTOR;
+          # the default (beckn-lib.sh) is the last build before Spring Boot 4.
           image: ${BECKN_OPENHIM_ADAPTOR_IMAGE}
           imagePullPolicy: Always
           ports:
