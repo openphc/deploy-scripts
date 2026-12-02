@@ -21,7 +21,7 @@ spec:
           # Built from the cce-intelligence-service demo branch (CI pushes v<N> and latest). Schema is
           # Flyway-managed by the service itself. The overlay's images: entry (IMAGE_CCE_INTELLIGENCE_SERVICE)
           # sets the tag or digest that actually runs.
-          image: ghcr.io/openphc/cce-intelligence-service:latest
+          image: ghcr.io/openphc/cce-intelligence-service:v8
           ports:
             - containerPort: 8085
           env:

@@ -258,8 +258,8 @@ All in the environment's config file. `lib/load-config.sh` accepts any key that 
 | `BECKN_SCHEMA_BASE_URL` | `https://raw.githubusercontent.com/openphc/cce-beckn-service/main/schema` | the start of the `@context` address of CCE's schema of the referral box (`<BECKN_SCHEMA_BASE_URL>/CoordinationEvent/v3.0/context.jsonld`), a setting of the services. Must be the same for all participants; it need not be downloadable, because an adapter that checks such an object finds its local copy by `@type`. The Sygnal messages need no `@context` |
 | `BECKN_SCHEMA_ALLOWED_DOMAINS` | `beckn.org,raw.githubusercontent.com,schema.beckn.io` | the domains OpenMRS's referral pair may fetch an unknown schema from (the Sygnal adapters fetch none) |
 | `BECKN_CORE_SCHEMA_URL` | the Beckn core v2.0.0 spec | what OpenMRS's referral pair checks messages against (the Sygnal adapters use the CCE profile) |
-| `IMAGE_CCE_BECKN_SERVICE` | `latest` | tag or `sha256:` digest of `cce-beckn-service` |
-| `IMAGE_OPENHIM_BECKN_EMITTER_ADAPTOR`, `IMAGE_OPENMRS_CCE_EMITTER_ADAPTOR`, `IMAGE_OPENMRS_CCE_RECEIVER_ADAPTOR` | `demo-beckn-latest` | the three adaptors |
+| `IMAGE_CCE_BECKN_SERVICE` | `v4` | tag or `sha256:` digest of `cce-beckn-service`. `v4` is the last build before Spring Boot 4 (CCE-174); `latest` is now that build |
+| `IMAGE_OPENHIM_BECKN_EMITTER_ADAPTOR`, `IMAGE_OPENMRS_CCE_EMITTER_ADAPTOR`, `IMAGE_OPENMRS_CCE_RECEIVER_ADAPTOR` | `demo-beckn-v4`, `demo-beckn-v6`, `demo-beckn-v10` | the three adaptors: their last builds before Spring Boot 4 (CCE-174); `demo-beckn-latest` is now that build |
 | `BECKN_CCE_IMAGE_PULL_POLICY` | `IfNotPresent` | `Always` once the `cce-beckn-service` image can be pulled without a login |
 | `BECKN_SPICE_ID`, `BECKN_SPICE_URI` | empty (`BECKN_SPICE_ID`: `BECKN_SPICE_BAP_ID`) | Spice on Sygnal, see [Connecting Spice](#connecting-spice) |
 | `BECKN_SPICE_BAP_ID`, `_BAP_URI`, `_BPP_ID`, `_BPP_URI`, `_FACILITY_CODES` | empty | Spice for the referrals (unchanged) |
@@ -791,7 +791,7 @@ curl -u <user>:<password> https://<openmrs host>/openmrs/ws/rest/v1/ecgai/health
 | Task | Command |
 |---|---|
 | Change a `BECKN_*` key, an image tag, or a value in Infisical `/beckn` | change it, then `install-beckn.sh --config … [--only <component>]` |
-| Roll a new build of a mutable tag (`demo-beckn-latest`) | `kubectl -n <ns> rollout restart deploy/<name>` (the adaptors pull on every start) |
+| Roll a new build of a mutable tag (an `IMAGE_*` key set to `demo-beckn-latest`; the defaults are fixed builds) | `kubectl -n <ns> rollout restart deploy/<name>` (the adaptors pull on every start) |
 | Add or change an OpenHIM client or channel | edit `k8s/beckn/openhim/openhim-metadata.json`, then `run.sh --config … openhim-setup.sh` (creates or updates; never deletes) |
 | Run one script by hand | `sudo bash one-click-installer/lib/beckn/run.sh --config <file> <script> [args]` — config and secrets loaded, as install-beckn.sh does |
 | CCE's public host changes | change `INGRESS_HOST` and `BECKN_CCE_HOST`, run `install.sh`, then `install-beckn.sh`, then give the peers the new Sygnal address (`BECKN_CCE_URI`: the HIE's `OPENHIM_EMITTER_BECKN_CCE_URI` follows from it when the HIE is on this machine) |

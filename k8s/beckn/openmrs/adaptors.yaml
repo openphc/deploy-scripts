@@ -46,7 +46,8 @@ spec:
         fsGroup: 999        # the image's non-root user must be able to write the checkpoint file
       containers:
         - name: openmrs-cce-emitter-adaptor
-          # CI (demo-beckn branch) pushes demo-beckn-v<N> and demo-beckn-latest. Pin with IMAGE_OPENMRS_CCE_EMITTER_ADAPTOR.
+          # CI (demo-beckn branch) pushes demo-beckn-v<N> and demo-beckn-latest. Pin with IMAGE_OPENMRS_CCE_EMITTER_ADAPTOR;
+          # the default (beckn-lib.sh) is the last build before Spring Boot 4.
           image: ${BECKN_OPENMRS_EMITTER_IMAGE}
           imagePullPolicy: Always
           ports:
@@ -198,7 +199,8 @@ spec:
     spec:
       containers:
         - name: openmrs-cce-receiver-adaptor
-          # CI (demo-beckn branch) pushes demo-beckn-v<N> and demo-beckn-latest. Pin with IMAGE_OPENMRS_CCE_RECEIVER_ADAPTOR.
+          # CI (demo-beckn branch) pushes demo-beckn-v<N> and demo-beckn-latest. Pin with IMAGE_OPENMRS_CCE_RECEIVER_ADAPTOR;
+          # the default (beckn-lib.sh) is the last build before Spring Boot 4.
           image: ${BECKN_OPENMRS_RECEIVER_IMAGE}
           imagePullPolicy: Always
           ports:

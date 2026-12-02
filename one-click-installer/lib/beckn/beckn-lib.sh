@@ -180,12 +180,13 @@ beckn_defaults() {
   # networkId, no membership check.
   export BECKN_NETWORK_ID="${BECKN_NETWORK_ID:-}" BECKN_OPENHIM_FACILITY_FILTER_IDS="${BECKN_OPENHIM_FACILITY_FILTER_IDS:-}"
   export BECKN_ALLOWED_NETWORK_IDS="${BECKN_ALLOWED_NETWORK_IDS:-$BECKN_NETWORK_ID}"
-  # Images. IMAGE_REGISTRY (installer config) replaces the registry/owner, as for the CCE services.
+  # Images. IMAGE_REGISTRY (installer config) replaces the registry/owner, as for the CCE services. The defaults are the
+  # last builds before Spring Boot 4 (CCE-174, 2026-12-02): latest / demo-beckn-latest now carry those builds.
   reg="${IMAGE_REGISTRY:-ghcr.io/openphc}"
-  _beckn_default BECKN_CCE_SERVICE_IMAGE      "$reg/cce-beckn-service:${IMAGE_CCE_BECKN_SERVICE:-latest}"
-  _beckn_default BECKN_OPENHIM_ADAPTOR_IMAGE  "$reg/openhim-cce-emitter-adaptor:${IMAGE_OPENHIM_BECKN_EMITTER_ADAPTOR:-demo-beckn-latest}"
-  _beckn_default BECKN_OPENMRS_EMITTER_IMAGE  "$reg/openmrs-cce-emitter-adaptor:${IMAGE_OPENMRS_CCE_EMITTER_ADAPTOR:-demo-beckn-latest}"
-  _beckn_default BECKN_OPENMRS_RECEIVER_IMAGE "$reg/openmrs-cce-receiver-adaptor:${IMAGE_OPENMRS_CCE_RECEIVER_ADAPTOR:-demo-beckn-latest}"
+  _beckn_default BECKN_CCE_SERVICE_IMAGE      "$reg/cce-beckn-service:${IMAGE_CCE_BECKN_SERVICE:-v4}"
+  _beckn_default BECKN_OPENHIM_ADAPTOR_IMAGE  "$reg/openhim-cce-emitter-adaptor:${IMAGE_OPENHIM_BECKN_EMITTER_ADAPTOR:-demo-beckn-v4}"
+  _beckn_default BECKN_OPENMRS_EMITTER_IMAGE  "$reg/openmrs-cce-emitter-adaptor:${IMAGE_OPENMRS_CCE_EMITTER_ADAPTOR:-demo-beckn-v6}"
+  _beckn_default BECKN_OPENMRS_RECEIVER_IMAGE "$reg/openmrs-cce-receiver-adaptor:${IMAGE_OPENMRS_CCE_RECEIVER_ADAPTOR:-demo-beckn-v10}"
   for img in BECKN_CCE_SERVICE_IMAGE BECKN_OPENHIM_ADAPTOR_IMAGE BECKN_OPENMRS_EMITTER_IMAGE BECKN_OPENMRS_RECEIVER_IMAGE; do
     case "${!img}" in *:sha256:*) export "$img=${!img/:sha256:/@sha256:}";; esac     # IMAGE_*=sha256:… pins a digest
   done
