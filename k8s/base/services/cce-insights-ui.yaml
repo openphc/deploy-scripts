@@ -14,7 +14,7 @@ spec:
     spec:
       containers:
         - name: cce-insights-ui
-          image: ghcr.io/openphc/cce-insights-ui:demo-dev-latest
+          image: ghcr.io/openphc/cce-insights-ui:demo-dev-v7
           ports:
             - containerPort: 3001
           resources:
