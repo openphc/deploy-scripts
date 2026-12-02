@@ -14,6 +14,7 @@ Contents:
 [sudo-compat.sh](#sudo-compatsh) ·
 [prereqs.sh](#prereqssh) ·
 [generate-overlay.sh](#generate-overlaysh) ·
+[overlay-secret-keys.sh](#overlay-secret-keyssh) ·
 [apply-emitter.sh](#apply-emittersh) ·
 [emitter-lib.sh](#emitter-libsh) ·
 [keycloak-cce-gateway-client.sh](#keycloak-cce-gateway-clientsh) ·
@@ -216,6 +217,34 @@ literal template name, so they are only correct for a template that follows the 
 
 ---
 
+## overlay-secret-keys.sh
+
+[`lib/overlay-secret-keys.sh`](../lib/overlay-secret-keys.sh)
+
+**Purpose.** Gives an existing overlay every `cce-secrets` key its template has. `install.sh` reuses an overlay once it
+exists and never regenerates it, so a secret key added to the template later (for example
+`GATEWAY_ROLE_SYNC_CLIENT_SECRET`, 2.1.0) would otherwise never reach an older overlay.
+
+**Called by / when to run.** `install.sh` phase 4, on every run, after the overlay exists (fresh or reused).
+
+**Usage.** `sudo bash one-click-installer/lib/overlay-secret-keys.sh <env>`
+
+**Reads.** `k8s/overlays/<OVERLAY_TEMPLATE>/kustomization.yaml` (default `prod`) and
+`k8s/overlays/<OVERLAY_NAME>/kustomization.yaml`.
+
+**Changes.** For each `- KEY=${KEY}` line in the template's `cce-secrets` literals that the overlay lacks, it adds that
+line, with the comment lines just above it, after the key that precedes it in the template (or at the end of the
+list). It only adds: it never changes or removes a line, so keys an environment set up differently stay as they are.
+The values come from Infisical at deploy time; [overlay-vars-check.sh](#overlay-vars-checksh) (phase 5) fails if one
+is missing there. Other parts of the overlay are not touched.
+
+**Safe to re-run?** Yes. An overlay that has every key, and a fresh one, are left unchanged.
+
+**Verify.** `overlay cce-secrets: added <KEY>, … (from the template)` when it added lines, otherwise
+`overlay cce-secrets: every template key present`. Then `git diff k8s/overlays/<name>/kustomization.yaml`.
+
+---
+
 ## apply-emitter.sh
 
 [`lib/apply-emitter.sh`](../lib/apply-emitter.sh)
@@ -299,9 +328,14 @@ when the deploy ran with `--skip-seed`: until it has run, the gateway refuses ev
 
 **Usage.** `sudo bash one-click-installer/lib/infisical-run.sh <env> bash one-click-installer/lib/keycloak-cce-gateway-client.sh <env>`
 
-**Reads.** `KEYCLOAK_ADMIN_USER` / `KEYCLOAK_ADMIN_PASSWORD`, `KC_GWCLIENT_PF_PORT` (18085).
+**Reads.** `KEYCLOAK_ADMIN_USER` / `KEYCLOAK_ADMIN_PASSWORD`, `KC_GWCLIENT_PF_PORT` (18085). For the backup:
+`KEYCLOAK_RENAME_BACKUP` (`1`; `0` skips it), `KEYCLOAK_DB_NAME` (`keycloak`), `KEYCLOAK_BACKUP_DIR` (`/var/backups/cce`).
 
 **Changes.** In realm `cce`:
+- right before the rename (only then), the Keycloak database is saved with `pg_dump -Fc`, run as the `postgres` user,
+  to `<KEYCLOAK_BACKUP_DIR>/keycloak-before-cce-gateway-<env>-<UTC time>.dump` (root, 0600). The 2.0.0 installer
+  cannot rename the client back, so restoring this dump is the rollback (`upgrade-2.0-to-2.1.md`, "Rolling
+  back"). If the dump fails, the script stops and the client is **not** renamed;
 - client `gateway-service` is renamed to `cce-gateway`. Its roles and every user's and group's role mappings stay:
   Keycloak keeps them on the client's internal id, not on its name;
 - every audience mapper that adds `aud=gateway-service` (the `gateway-audience` client scope used by `cce-insights-ui`
@@ -309,7 +343,8 @@ when the deploy ran with `--skip-seed`: until it has run, the gateway refuses ev
 
 **Safe to re-run?** Yes. A realm that already has `cce-gateway` is left as it is.
 
-**Verify.** `client gateway-service renamed to cce-gateway` on the first run, then `client cce-gateway: present` and
+**Verify.** On the first run `Keycloak database 'keycloak' saved to …dump (<size> KiB)` and
+`client gateway-service renamed to cce-gateway`; then `client cce-gateway: present` and
 `audience mappers: none still add aud=gateway-service`.
 
 **Notes.**
@@ -390,9 +425,8 @@ after changing `GATEWAY_ROLE_SYNC_CLIENT_SECRET`.
 
 **Notes.**
 - The gateway reads the secret from `cce-secrets` (`GATEWAY_ROLE_SYNC_CLIENT_SECRET`). An overlay made before this key
-  existed does not have it: add the line `- GATEWAY_ROLE_SYNC_CLIENT_SECRET=${GATEWAY_ROLE_SYNC_CLIENT_SECRET}` to its
-  `cce-secrets` literals (as in `k8s/overlays/prod`). Until then the gateway starts with the sync off and logs
-  `KEYCLOAK_ROLE_SYNC_CLIENT_SECRET is empty`.
+  existed gets the line from [overlay-secret-keys.sh](#overlay-secret-keyssh) on the next `install.sh` run. Without it
+  the gateway starts with the sync off and logs `KEYCLOAK_ROLE_SYNC_CLIENT_SECRET is empty`.
 - The role sync needs a gateway image that has it (gateway-service PR #14). Older images ignore these settings.
 - The gateway keeps the `cce-gateway` client roles the same as the permission names in `api_permissions`: it
   deletes every client role with no rows left, however it was created (realm import, by hand, or by the gateway).
