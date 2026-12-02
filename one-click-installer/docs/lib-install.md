@@ -16,6 +16,7 @@ Contents:
 [generate-overlay.sh](#generate-overlaysh) ·
 [apply-emitter.sh](#apply-emittersh) ·
 [emitter-lib.sh](#emitter-libsh) ·
+[keycloak-cce-gateway-client.sh](#keycloak-cce-gateway-clientsh) ·
 [keycloak-inbound-basic.sh](#keycloak-inbound-basicsh) ·
 [keycloak-gateway-role-sync.sh](#keycloak-gateway-role-syncsh) ·
 [keycloak-insights-user.sh](#keycloak-insights-usersh) ·
@@ -284,6 +285,41 @@ overlay made when OpenHIM was part of `k8s/base`), the emitter is openhim. This 
 
 ---
 
+## keycloak-cce-gateway-client.sh
+
+[`lib/keycloak-cce-gateway-client.sh`](../lib/keycloak-cce-gateway-client.sh)
+
+**Purpose.** Moves a `cce` realm imported earlier to the gateway's new client name, `cce-gateway` (it was
+`gateway-service`). The gateway accepts only tokens with `aud=cce-gateway` (`JWT_AUDIENCE`) and reads the roles from
+`resource_access.cce-gateway.roles`. `k8s/seeds/cce-realm.json` already has the new name, but 06-seed.sh does not
+re-import an existing realm.
+
+**Called by / when to run.** [06-seed.sh](native.md#06-seedsh), right after the realm import, on every run. By hand
+when the deploy ran with `--skip-seed`: until it has run, the gateway refuses every token from that realm.
+
+**Usage.** `sudo bash one-click-installer/lib/infisical-run.sh <env> bash one-click-installer/lib/keycloak-cce-gateway-client.sh <env>`
+
+**Reads.** `KEYCLOAK_ADMIN_USER` / `KEYCLOAK_ADMIN_PASSWORD`, `KC_GWCLIENT_PF_PORT` (18085).
+
+**Changes.** In realm `cce`:
+- client `gateway-service` is renamed to `cce-gateway`. Its roles and every user's and group's role mappings stay:
+  Keycloak keeps them on the client's internal id, not on its name;
+- every audience mapper that adds `aud=gateway-service` (the `gateway-audience` client scope used by `cce-insights-ui`
+  and `openhim-emitter-adaptor`, and any client's own mapper) adds `aud=cce-gateway` instead.
+
+**Safe to re-run?** Yes. A realm that already has `cce-gateway` is left as it is.
+
+**Verify.** `client gateway-service renamed to cce-gateway` on the first run, then `client cce-gateway: present` and
+`audience mappers: none still add aud=gateway-service`.
+
+**Notes.**
+- Tokens issued before the rename carry `aud=gateway-service` and are refused until they expire (minutes); clients
+  fetch a new one.
+- If both clients exist (one made by hand), the old one is not touched: move its users to the `cce-gateway` roles and
+  delete it.
+
+---
+
 ## keycloak-inbound-basic.sh
 
 [`lib/keycloak-inbound-basic.sh`](../lib/keycloak-inbound-basic.sh)
@@ -292,8 +328,8 @@ overlay made when OpenHIM was part of `k8s/base`), the emitter is openhim. This 
 `Authorization: Basic <user:password>`; the gateway exchanges it for a token with a password grant through a dedicated
 client, then checks the `EMITTER_INBOUND_WRITE` permission. `k8s/seeds/cce-realm.json` contains none of this.
 
-**Called by / when to run.** [06-seed.sh](native.md#06-seedsh), after the realm import, on every run. By hand after
-changing `BASIC_AUTH_CLIENT_SECRET`.
+**Called by / when to run.** [06-seed.sh](native.md#06-seedsh), after keycloak-cce-gateway-client.sh, on every run. By
+hand after changing `BASIC_AUTH_CLIENT_SECRET`.
 
 **Usage.** `sudo bash one-click-installer/lib/infisical-run.sh <env> bash one-click-installer/lib/keycloak-inbound-basic.sh <env>`
 
@@ -302,7 +338,7 @@ changing `BASIC_AUTH_CLIENT_SECRET`.
 `KC_INBOUND_PF_PORT` (18082). All come from Infisical ([config.md → seed file](config.md)).
 
 **Changes.** In realm `cce`, creating whatever is missing:
-- client role `gateway-service:EMITTER_INBOUND_WRITE`;
+- client role `cce-gateway:EMITTER_INBOUND_WRITE`;
 - client `BASIC_AUTH_CLIENT_ID`: confidential, password grant only. Its secret is set to Infisical's
   `BASIC_AUTH_CLIENT_SECRET` (the gateway is the only user of that secret, so Keycloak follows Infisical);
 - user `EMITTER_INBOUND_USER` with password `EMITTER_INBOUND_PASSWORD`, holding the role. It is created with first
@@ -329,7 +365,7 @@ returns the adaptor's response, not 401 or 403.
 [`lib/keycloak-gateway-role-sync.sh`](../lib/keycloak-gateway-role-sync.sh)
 
 **Purpose.** Creates the Keycloak client the gateway's role sync logs in as. The gateway keeps the client roles of
-`gateway-service` the same as the permission names in `api_permissions`, so a new permission can be given to users as
+`cce-gateway` the same as the permission names in `api_permissions`, so a new permission can be given to users as
 soon as its row is added (within `PERMISSIONS_REFRESH_INTERVAL`, 5 minutes by default). `k8s/seeds/cce-realm.json` contains none of this.
 
 **Called by / when to run.** [06-seed.sh](native.md#06-seedsh), after keycloak-inbound-basic.sh, on every run. By hand
@@ -344,13 +380,13 @@ after changing `GATEWAY_ROLE_SYNC_CLIENT_SECRET`.
 - client `gateway-role-sync`: confidential, service account only (no login flows). Its secret is set to Infisical's
   `GATEWAY_ROLE_SYNC_CLIENT_SECRET` (the gateway is the only user of that secret, so Keycloak follows Infisical);
 - the client's service account gets the `realm-management` roles `view-clients` and `manage-clients`: enough to read
-  and create the roles of the `gateway-service` client.
+  and create the roles of the `cce-gateway` client.
 
 **Safe to re-run?** Yes. Existing objects are kept; the client secret is re-aligned to Infisical if it differs.
 
 **Verify.** Lines like `client gateway-role-sync: present, secret matches Infisical` and
 `service account gateway-role-sync: has view-clients, manage-clients`. In the gateway's log, after a start or a change to
-`api_permissions`: `Keycloak roles of gateway-service checked against <n> permissions: <x> created, <y> updated`.
+`api_permissions`: `Keycloak roles of cce-gateway checked against <n> permissions: <x> created, <y> updated`.
 
 **Notes.**
 - The gateway reads the secret from `cce-secrets` (`GATEWAY_ROLE_SYNC_CLIENT_SECRET`). An overlay made before this key
@@ -358,7 +394,7 @@ after changing `GATEWAY_ROLE_SYNC_CLIENT_SECRET`.
   `cce-secrets` literals (as in `k8s/overlays/prod`). Until then the gateway starts with the sync off and logs
   `KEYCLOAK_ROLE_SYNC_CLIENT_SECRET is empty`.
 - The role sync needs a gateway image that has it (gateway-service PR #14). Older images ignore these settings.
-- The gateway keeps the `gateway-service` client roles the same as the permission names in `api_permissions`: it
+- The gateway keeps the `cce-gateway` client roles the same as the permission names in `api_permissions`: it
   deletes every client role with no rows left, however it was created (realm import, by hand, or by the gateway).
   Keycloak then takes the role away from every user and group that has it. To remove a permission, delete its rows; to
   keep a role, keep at least one row for it. Emptying the whole table deletes nothing.
@@ -384,7 +420,7 @@ there unless the seed file sets it.
 - user `INSIGHTS_USER` with password `INSIGHTS_PASSWORD` (not temporary). It gets first name, last name and e-mail
   (`<user>@cce.invalid`, verified) because Keycloak 26's default user profile requires them; without them the first sign-in
   stops at "Update account information".
-- the `gateway-service` client roles `INSIGHTS_READ` (the `/v1/insights/**` API) and `COMPLIANCE_READ` (protocol
+- the `cce-gateway` client roles `INSIGHTS_READ` (the `/v1/insights/**` API) and `COMPLIANCE_READ` (protocol
   reads). That is read-only access to every Insights page.
 
 **Safe to re-run?** Yes. An existing user is kept and only gets missing profile fields and roles.

@@ -2,13 +2,13 @@
 # one-click-installer/lib/keycloak-gateway-role-sync.sh <envcode> — the Keycloak client the gateway's role sync logs in as.
 # Run under infisical-run.sh, after the cce realm exists (06-seed.sh calls it). k8s/seeds/cce-realm.json has none of this.
 #
-# The gateway (KEYCLOAK_ROLE_SYNC_ENABLED=true) keeps the client roles of gateway-service the same as the permission names
+# The gateway (KEYCLOAK_ROLE_SYNC_ENABLED=true) keeps the client roles of cce-gateway the same as the permission names
 # in api_permissions (creating and deleting roles), so a new permission can be given to users as soon as its row is
 # added. It logs in with client
 # credentials as the service account of gateway-role-sync. Ensures:
 #   - client gateway-role-sync (confidential, service account only), its secret = Infisical's
 #     GATEWAY_ROLE_SYNC_CLIENT_SECRET (the gateway is that secret's only consumer, so Keycloak follows Infisical)
-#   - its service account holds the realm-management roles view-clients (find gateway-service, read its roles) and
+#   - its service account holds the realm-management roles view-clients (find cce-gateway, read its roles) and
 #     manage-clients (create, update and delete them)
 # Idempotent. Without GATEWAY_ROLE_SYNC_CLIENT_SECRET it does nothing: the gateway then keeps the sync off.
 set -euo pipefail
@@ -58,7 +58,7 @@ if not c:
     rep = {"clientId": CLIENT, "enabled": True, "publicClient": False, "clientAuthenticatorType": "client-secret",
            "secret": secret, "serviceAccountsEnabled": True, "standardFlowEnabled": False, "implicitFlowEnabled": False,
            "directAccessGrantsEnabled": False, "protocol": "openid-connect",
-           "description": "The gateway's Keycloak role sync: makes each api_permissions name a gateway-service client role"}
+           "description": "The gateway's Keycloak role sync: keeps the cce-gateway client roles the same as api_permissions"}
     st, _ = call("POST", f"{R}/clients", rep, T)
     print(f"  created client {CLIENT} (service account) HTTP={st}")
     c = client(CLIENT) or sys.exit(f"  ✗ client {CLIENT} could not be created")
