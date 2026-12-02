@@ -1,6 +1,6 @@
-# CCE 2.0 deployment (release-2.0.0)
+# CCE 2.1 deployment (release-2.1.0)
 
-This branch holds only what the **one-click installer** needs to stand up a complete CCE 2.0 environment on one Ubuntu
+This branch holds only what the **one-click installer** needs to stand up a complete CCE 2.1 environment on one Ubuntu
 machine: native PostgreSQL, Kafka, Kafka Connect/Debezium and ClickHouse, the CCE services on k3s, Keycloak, Infisical,
 Prometheus/Grafana and Portainer.
 

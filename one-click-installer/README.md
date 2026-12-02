@@ -12,7 +12,8 @@ sudo bash one-click-installer/install.sh --config one-click-installer/config/<en
 `--yes` skips the two confirmation prompts (for automation). A fresh machine takes about 40 minutes — most of it image pulls
 and the Kafka download (see Troubleshooting).
 
-Deploys **CCE 2.0** (protocol / matcher / step-sla). Verified end to end on a freshly wiped Ubuntu 26.04 VM, 2026-10-28.
+Deploys **CCE 2.1** (protocol / matcher / step-sla; the Spring Boot 4.2 builds). The installer was verified end to end on a
+freshly wiped Ubuntu 26.04 VM on 2026-10-28, with the 2.0 images; the 2.1 images have not had a full install run yet.
 
 **Detailed documentation:** [`docs/`](docs/README.md) — every script in `lib/`, `lib/native/` and `tools/`, every config
 key, and the seed file: what each does, when it runs, what it changes, and how to check it worked.
