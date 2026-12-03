@@ -156,6 +156,16 @@ else
   elif [ -n "$cur" ];               then bad "k3s pin IGNORED: asked $K3S_VERSION, got $cur (see /tmp/k3s-install.log; sudo -E?)"
   else bad "k3s install failed (see /tmp/k3s-install.log)"; fi
 fi
+# Ubuntu's needrestart restarts every service using an upgraded library after each apt run — unattended-upgrades included.
+# For k3s that is a control-plane restart (API down, kubectl/port-forward fail) after every security update, several times in a
+# row when updates arrive one by one. k3s is restarted on purpose only: a needrestart override keeps it out of the automatic list.
+if [ -z "$CHECK_ONLY" ] && [ -d /etc/needrestart/conf.d ]; then
+  NRC=/etc/needrestart/conf.d/50-cce-k3s.conf
+  if [ ! -f "$NRC" ]; then
+    printf '%s\n' '# one-click-installer/lib/prereqs.sh: never restart k3s automatically after package upgrades; restart it on purpose.' \
+                  '$nrconf{override_rc}{qr(^k3s(-agent)?\.service$)} = 0;' | as_root tee "$NRC" >/dev/null && ok "needrestart: k3s excluded from automatic restarts"
+  else ok "needrestart: k3s excluded from automatic restarts"; fi
+fi
 if command -v k3s >/dev/null 2>&1 && [ -z "$CHECK_ONLY" ]; then
   echo "  waiting for the node and Traefik to be Ready…"
   for _ in $(seq 1 60); do
