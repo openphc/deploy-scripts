@@ -37,7 +37,9 @@ KAFKA_USER="kafka"
 echo "[1/4] Installing PostgreSQL ${POSTGRES_VERSION}..."
 
 # Add PostgreSQL APT repository
-if ! command -v psql &>/dev/null; then
+# The SERVER, not psql: a machine can have only the client (postgresql-client, e.g. left by a docker-compose setup),
+# and taking psql for the server skipped the install — Infisical then failed with 'sudo: unknown user postgres'.
+if ! compgen -G '/usr/lib/postgresql/*/bin/postgres' >/dev/null; then
     sudo apt-get update -qq
     sudo apt-get install -y -qq gnupg2 lsb-release
     echo "deb http://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | \
