@@ -39,6 +39,7 @@ This page covers every key in the installer config file, the environment-only va
 | `USE_LOCAL_INFISICAL`, `ENABLE_PG_STAT_STATEMENTS`, `LOG_CONNECTIONS`, `PORTAINER_ENABLED` set to something other than `true`/`false` | `CONFIG: <KEY> must be true or false` |
 | `LOCAL_INFISICAL_RUNTIME` not `native`/`docker` | `CONFIG: LOCAL_INFISICAL_RUNTIME …` |
 | `EXPORTER_RUNTIME` not `systemd`/`docker` | `CONFIG: EXPORTER_RUNTIME …` |
+| `LOG_RETENTION_DAYS` not a whole number of 1 or more | `CONFIG: LOG_RETENTION_DAYS …` |
 | `INGRESS_HOST` set but `ACME_EMAIL` empty | `CONFIG: INGRESS_HOST is set (TLS) but ACME_EMAIL is empty` |
 | `SEED_ENV_FILE` or `PROTOCOL_FILE` set but not readable | `CONFIG: … not readable` |
 
@@ -332,6 +333,15 @@ Each key below has a **Change later** line. The answers are:
 - **Default:** `true`.
 - **Read by:** [01-install-postgres-kafka.sh](native.md#01-install-postgres-kafkash). The install result line reports it.
 - **Change later:** `false` does not turn it off again. Use `ALTER SYSTEM SET log_connections = off` yourself.
+
+### `LOG_RETENTION_DAYS`
+- **Meaning:** days of logs kept on the machine: ClickHouse system log tables (TTL), rotated log files of ClickHouse,
+  Kafka/Connect, PostgreSQL and Infisical, and the systemd journal. Older ones are removed daily.
+- **Default:** `15`.
+- **Read by:** [02-install-clickhouse.sh](native.md#02-install-clickhousesh) (system log TTLs) and
+  [log-retention.sh](native.md#log-retentionsh) (files, journal, renamed system log tables; installed by install-all.sh).
+- **Change later:** re-run install.sh. ClickHouse restarts and renames each system log table whose TTL changed to
+  `<name>_<N>`; the daily job drops it once all its rows are older than the new value.
 
 ## CCE service images
 
