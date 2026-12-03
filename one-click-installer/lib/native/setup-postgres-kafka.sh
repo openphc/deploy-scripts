@@ -219,6 +219,11 @@ transaction.state.log.min.isr=1
 # Auto-create topics
 auto.create.topics.enable=true
 
+# Single node: this process is broker AND controller, so the broker heartbeats to itself. With the 9 s default, a disk stall
+# made the controller fence its own broker (a reference UAT, 2026-11-30 and 2026-12-01): every consumer group's coordinator moved,
+# and one ClickHouse Kafka queue never re-joined. With no other broker to fail over to, a longer session only rides out the stall.
+broker.session.timeout.ms=30000
+
 # Retention
 log.retention.hours=168
 log.segment.bytes=1073741824
