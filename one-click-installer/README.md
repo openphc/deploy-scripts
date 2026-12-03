@@ -105,8 +105,6 @@ in phase 6 can be fixed and the same command re-run.
   `CCE_OPSALERT_NOTIFICATIONS_ENABLED=true` in Infisical and redeploy `cce-intelligence-service`.
 * From **outside** the network: `nmap -Pn <public-ip>` — only 22/80/443 should be open.
 * Back up the Infisical files listed under [Credentials](#credentials) **off the machine**.
-* Optional: OpenHIM and OpenMRS on the same machine, feeding this CCE next to its own emitter —
-  `sudo bash one-click-installer/install-hie.sh --config <file>` ([docs/hie.md](docs/hie.md)).
 
 ### Credentials
 

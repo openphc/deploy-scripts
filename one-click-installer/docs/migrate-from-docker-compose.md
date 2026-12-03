@@ -2,7 +2,7 @@
 
 This guide is for a machine that runs CCE with docker-compose (the older dev layout: `docker-compose.yml`, a `cce-postgres`
 container, Caddy in front) and should end up on the standard layout: native PostgreSQL, Kafka and ClickHouse, CCE in k3s, and
-no containers outside k3s. The CCE data, the Keycloak realm, OpenHIM and OpenMRS come along. ClickHouse is not copied:
+no containers outside k3s. The CCE data and the Keycloak realm come along. ClickHouse is not copied:
 the CDC snapshot rebuilds it from PostgreSQL.
 
 It was first done on a dev machine on 2026-12-03 (2.0 docker-compose to 2.1 one-click, about two hours of downtime). The
@@ -12,12 +12,11 @@ steps are in the order that worked.
 
 1. **Back up everything to another machine** before changing anything:
    - `pg_dump -Fc` of every database and `pg_dumpall --globals-only`
-   - `lib/hie/openhim-export.sh` (OpenHIM's MongoDB) and `lib/hie/openmrs-export.sh` (OpenMRS)
    - the Caddyfile and Caddy's data volume (certificates)
    - `.env` and the compose files
    - `docker inspect` of every container
 2. **Freeze the inbound paths** (gateway, emitter adaptors) so nothing arrives while you take the final dumps. Then take the
-   final `ccedb` and Keycloak dumps, and run the two exports again.
+   final `ccedb` and Keycloak dumps.
 
 ## 2. Remove docker
 
@@ -85,9 +84,9 @@ Since this guide was written it checks for the server itself.
 - **Receiver adaptor records.** The intelligence service's records still name docker containers, for example
   `http://openmrs-cce-receiver-adaptor:8080/…`. Point them at the k3s Services with `PUT /v1/receiver-adaptors/{id}` on the
   intelligence service, for example `http://openmrs-cce-receiver-adaptor.<openmrs ns>.svc.cluster.local:8080/…`.
-- **OpenHIM and OpenMRS.** Run `install-hie.sh` ([hie.md](hie.md)). Then run `openhim-import.sh` with
-  `HIE_OPENHIM_CLIENT_PASSWORDS=keep` and the source's root password in Infisical `/hie`, and `openmrs-import.sh` with the
-  source's admin login. The OpenHIM import points channel routes that use the old emitter host name at the k3s Service.
+- **Other systems on the same machine.** The installer deploys CCE only. Systems that ran next to it in the compose file,
+  such as an OpenHIM or OpenMRS used for testing, are not part of this layout. Move them with their own tooling, and back
+  them up in step 1 before docker is removed.
 - **Old hostnames.** The standard ingress serves one host (`INGRESS_HOST`). To keep the old hosts working, add Traefik routes
   in the environment's overlay. A Keycloak host that used to serve the realm at the root needs two middlewares:
   - `addPrefix /auth`
