@@ -53,7 +53,9 @@ ensure_redis() {
 }
 
 ensure_postgres() {
-  if ! command -v psql >/dev/null; then
+  # The SERVER, not psql: a machine can have only the client (postgresql-client, e.g. left by a docker-compose setup),
+  # and taking psql for the server skipped the install — Infisical then failed with 'sudo: unknown user postgres'.
+  if ! compgen -G '/usr/lib/postgresql/*/bin/postgres' >/dev/null; then
     log "installing PostgreSQL ${PG_VER} (PGDG — same source as setup-prod-infra.sh)"
     apt_q gnupg2 lsb-release
     echo "deb http://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" > /etc/apt/sources.list.d/pgdg.list
