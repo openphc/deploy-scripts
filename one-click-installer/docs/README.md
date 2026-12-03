@@ -18,8 +18,6 @@ how to check it worked.
 - [native.md](native.md) — `lib/native/install-all.sh` and its steps 01–07, in the order they run.
 - [lib-day2.md](lib-day2.md) — day-2 scripts: redeploy, ClickHouse schema, Grafana dashboards, admin passwords.
 - [tools.md](tools.md) — `tools/`: IP drift check, environment fingerprint and parity, connector repoint.
-- [migrate-from-docker-compose.md](migrate-from-docker-compose.md) — moving a docker-compose CCE to this layout with its
-  data: restore order, Flyway history, Keycloak, receiver addresses, old hostnames.
 - [upgrade-2.0-to-2.1.md](upgrade-2.0-to-2.1.md) — moving an environment installed from `release-2.0.0` to
   `release-2.1.0`: what changes, the steps, how to verify and how to roll back.
 
