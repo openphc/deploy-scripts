@@ -100,7 +100,7 @@ in phase 6 can be fixed and the same command re-run.
 * Fill in external-system settings left blank (OpenHIM host/credentials, facility filter) in Infisical, then
   `sudo bash one-click-installer/lib/redeploy.sh cce-<envcode>`.
 * Load this implementation's clinical protocol, if not done at install (`PROTOCOL_FILE`, endpoint
-  `/v1/protocol/protocol-definitions`), with the action definitions it fires (`ACTION_DEFINITION_FILES`).
+  `/v1/protocol/protocol-definitions`).
 * Ops-alert e-mails start **off**. Once the environment is live and the recipients are right, set
   `CCE_OPSALERT_NOTIFICATIONS_ENABLED=true` in Infisical and redeploy `cce-intelligence-service`.
 * From **outside** the network: `nmap -Pn <public-ip>` — only 22/80/443 should be open.

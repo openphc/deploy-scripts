@@ -78,81 +78,48 @@ bash "$HERE/../keycloak-gateway-role-sync.sh" "$ENVCODE"
 bash "$HERE/../keycloak-insights-user.sh" "$ENVCODE"
 
 echo "=== [$ENVCODE 3/3] clinical protocol (optional — PROTOCOL_FILE + PROTOCOL_LOAD_URL in the config) ==="
-# The protocol-service endpoints (2.0; /v1/compliance/** in 1.x) take the FHIR resource as a STRING in a wrapper field:
-# {"planDefinitionJson": "..."} for a protocol (PlanDefinition), {"definitionJson": "..."} for an action definition
-# (ActivityDefinition). PROTOCOL_AUTH must be a Bearer token with COMPLIANCE_WRITE (e.g. the openhim-emitter-adaptor
-# service account). Each implementation brings its own definitions (FHIR R4 JSON); nothing deployment-specific is bundled.
-# Action definitions (ACTION_DEFINITION_FILES) are loaded first: the protocol service refuses a protocol whose fire-event
-# action points at an action definition that is not loaded.
-
-# url|version of a definition file: the key the service stores it under.
-canonical_of() {
-  python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(d.get("url","")+"|"+d.get("version",""))' "$1"
-}
-
-# One line "<url>|<version> <status>" per definition already loaded at endpoint $1. Empty if the list cannot be read.
-# $2 is the field the list names the URL in: url for protocols, canonicalUrl for action definitions.
-loaded_at() {
-  curl -s --max-time 30 ${PROTOCOL_AUTH:+-H "Authorization: $PROTOCOL_AUTH"} "$1?size=500" 2>/dev/null \
+# The protocol-service endpoint (2.0; /v1/compliance/** in 1.x) expects {"planDefinitionJson": "<stringified PlanDefinition>"},
+# NOT the raw PlanDefinition. PROTOCOL_AUTH must be a Bearer token with COMPLIANCE_WRITE
+# (e.g. the openhim-emitter-adaptor service account).
+# Each implementation brings its own PlanDefinition (FHIR R4 JSON); nothing deployment-specific is bundled here.
+if [ -n "${PROTOCOL_LOAD_URL:-}" ] && [ -n "${PROTOCOL_FILE:-}" ]; then
+  [ -r "$PROTOCOL_FILE" ] || { echo "  ✗ PROTOCOL_FILE not readable: $PROTOCOL_FILE"; exit 1; }
+  CANON="$(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(d.get("url","")+"|"+d.get("version",""))' "$PROTOCOL_FILE")"
+  # Already loaded (same url|version)? Then do nothing: re-posting it on every re-run only produced a 400 "duplicate".
+  LOADED="$(curl -s --max-time 30 ${PROTOCOL_AUTH:+-H "Authorization: $PROTOCOL_AUTH"} "${PROTOCOL_LOAD_URL}?size=500" 2>/dev/null \
     | python3 -c 'import json,sys
 try:
     d=json.load(sys.stdin); items=d.get("content",d) if isinstance(d,dict) else d
-    print("\n".join("%s|%s %s"%(p.get(sys.argv[1]),p.get("version"),p.get("status")) for p in items))
-except Exception: pass' "$2" || true
-}
-
-# load_definition <what> <file> <endpoint> <wrapper field> <url field>
-# Posts the file unless its url|version is already loaded. Stops the seed if the service does not accept it, so a
-# protocol that was refused never ends in "Seed complete.".
-load_definition() {
-  local what="$1" file="$2" endpoint="$3" field="$4" urlfield="$5" canon loaded wrapped answer code verdict=loaded
-  canon="$(canonical_of "$file")"
-  loaded="$(loaded_at "$endpoint" "$urlfield")"
-  if printf '%s\n' "$loaded" | grep -qF "$canon "; then
-    echo "  $what $canon already loaded ($(printf '%s\n' "$loaded" | grep -F "$canon " | awk '{print $2}' | head -1)) — not posted again"
-    return 0
-  fi
-  wrapped="$(mktemp)"; answer="$(mktemp)"
-  python3 -c 'import json,sys;print(json.dumps({sys.argv[2]:open(sys.argv[1]).read()}))' "$file" "$field" > "$wrapped"
-  code="$(curl -s -o "$answer" -w '%{http_code}' --max-time 60 -X POST "$endpoint" \
-    -H 'Content-Type: application/json' ${PROTOCOL_AUTH:+-H "Authorization: $PROTOCOL_AUTH"} \
-    --data-binary @"$wrapped")" || true
-  code="${code:-000}"
-  echo "  $what $canon HTTP=$code"
-  case "$code" in
-    2??) ;;
-    # The list above could not be read (e.g. the token has no read right), so it was posted again. A duplicate is fine.
-    400) if grep -q 'already exists for url=' "$answer"; then echo "  $what $canon was already loaded"; else verdict=refused; fi ;;
-    *) verdict=refused ;;
-  esac
-  if [ "$verdict" = refused ]; then
-    if [ "$code" = 000 ]; then echo "  ✗ $what $canon was NOT loaded: no answer from $endpoint"
-    else echo "  ✗ $what $canon was NOT loaded. The protocol service answered:"; head -c 2000 "$answer"; echo; fi
-  fi
-  rm -f "$wrapped" "$answer"
-  [ "$verdict" = loaded ] || exit 1
-}
-
-if [ -n "${PROTOCOL_LOAD_URL:-}" ] && { [ -n "${PROTOCOL_FILE:-}" ] || [ -n "${ACTION_DEFINITION_FILES:-}" ]; }; then
-  if [ -n "${ACTION_DEFINITION_FILES:-}" ]; then
-    # The action-definition endpoint sits next to the protocol one: .../v1/protocol/action-definitions.
-    case "${PROTOCOL_LOAD_URL%/}" in
-      */protocol-definitions) ACTION_DEFINITION_LOAD_URL="${PROTOCOL_LOAD_URL%/}"; ACTION_DEFINITION_LOAD_URL="${ACTION_DEFINITION_LOAD_URL%/protocol-definitions}/action-definitions" ;;
-      *) echo "  ✗ ACTION_DEFINITION_FILES needs PROTOCOL_LOAD_URL to end in /protocol-definitions (got $PROTOCOL_LOAD_URL)"; exit 1 ;;
+    print("\n".join("%s|%s %s"%(p.get("url"),p.get("version"),p.get("status")) for p in items))
+except Exception: pass' || true)"
+  if printf '%s\n' "$LOADED" | grep -qF "$CANON "; then
+    echo "  protocol $CANON already loaded ($(printf '%s\n' "$LOADED" | grep -F "$CANON " | awk '{print $2}' | head -1)) — not posted again"
+  else
+    WRAPPED="$(mktemp)"; ANSWER="$(mktemp)"
+    python3 -c 'import json,sys;print(json.dumps({"planDefinitionJson":open(sys.argv[1]).read()}))' "$PROTOCOL_FILE" > "$WRAPPED"
+    CODE="$(curl -s -o "$ANSWER" -w '%{http_code}' --max-time 60 -X POST "$PROTOCOL_LOAD_URL" \
+      -H 'Content-Type: application/json' ${PROTOCOL_AUTH:+-H "Authorization: $PROTOCOL_AUTH"} \
+      --data-binary @"$WRAPPED")" || true
+    CODE="${CODE:-000}"
+    echo "  protocol $CANON HTTP=$CODE"
+    # Stop unless the service took it: a refused protocol must not end in "Seed complete.".
+    # A 400 "already exists" is fine: the list above could not be read (e.g. the token has no read right), so it was
+    # posted again.
+    REFUSED=false
+    case "$CODE" in
+      2??) ;;
+      400) if grep -q 'already exists for url=' "$ANSWER"; then echo "  protocol $CANON was already loaded"; else REFUSED=true; fi ;;
+      *) REFUSED=true ;;
     esac
-    # Space-separated paths; a glob such as /opt/cce/action-definitions/*.json works.
-    for f in $ACTION_DEFINITION_FILES; do
-      [ -r "$f" ] || { echo "  ✗ ACTION_DEFINITION_FILES: not readable: $f"; exit 1; }
-      load_definition "action definition" "$f" "$ACTION_DEFINITION_LOAD_URL" definitionJson canonicalUrl
-    done
-  fi
-  if [ -n "${PROTOCOL_FILE:-}" ]; then
-    [ -r "$PROTOCOL_FILE" ] || { echo "  ✗ PROTOCOL_FILE not readable: $PROTOCOL_FILE"; exit 1; }
-    load_definition protocol "$PROTOCOL_FILE" "$PROTOCOL_LOAD_URL" planDefinitionJson url
+    if [ "$REFUSED" = true ]; then
+      if [ "$CODE" = 000 ]; then echo "  ✗ protocol $CANON was NOT loaded: no answer from $PROTOCOL_LOAD_URL"
+      else echo "  ✗ protocol $CANON was NOT loaded. The protocol service answered:"; head -c 2000 "$ANSWER"; echo; fi
+    fi
+    rm -f "$WRAPPED" "$ANSWER"
+    [ "$REFUSED" = false ] || exit 1
   fi
 else
   echo "  skipped (set PROTOCOL_FILE=<PlanDefinition.json>, PROTOCOL_LOAD_URL=https://\${INGRESS_HOST}/v1/protocol/protocol-definitions"
-  echo "           and PROTOCOL_AUTH='Bearer <token>' in the config to load your protocol; ACTION_DEFINITION_FILES for the"
-  echo "           action definitions it fires)"
+  echo "           and PROTOCOL_AUTH='Bearer <token>' in the config to load your protocol)"
 fi
 echo "Seed complete."

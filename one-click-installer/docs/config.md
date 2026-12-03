@@ -42,8 +42,6 @@ This page covers every key in the installer config file, the environment-only va
 | `LOG_RETENTION_DAYS` not a whole number of 1 or more | `CONFIG: LOG_RETENTION_DAYS …` |
 | `INGRESS_HOST` set but `ACME_EMAIL` empty | `CONFIG: INGRESS_HOST is set (TLS) but ACME_EMAIL is empty` |
 | `SEED_ENV_FILE` or `PROTOCOL_FILE` set but not readable | `CONFIG: … not readable` |
-| A file in `ACTION_DEFINITION_FILES` not readable | `CONFIG: ACTION_DEFINITION_FILES: not readable: …` |
-| `ACTION_DEFINITION_FILES` set but `PROTOCOL_LOAD_URL` does not end in `/protocol-definitions` | `CONFIG: ACTION_DEFINITION_FILES is set but PROTOCOL_LOAD_URL …` |
 
 `install.sh` also stops before phase 1 if `k8s/base` or `k8s/overlays/<OVERLAY_TEMPLATE>` is missing from the
 repository, if `data-pipeline/schema` is missing while `DATA_PIPELINE_REF` is empty (with a ref set, phase 4 fetches
@@ -450,20 +448,7 @@ clinical findings, and forwards them to the collector.
   `PROTOCOL_LOAD_URL`. If that `url|version` is already there it is not posted again, so re-runs are safe. To load a
   new protocol version, change `version` in the file (or point `PROTOCOL_FILE` at the new one) and re-run.
 - **If it is refused:** the seed step stops with an error and prints the service's answer. It does not say
-  "Seed complete.". Fix the file and re-run. A common cause: the protocol has a `fire-event` action whose action
-  definition is not loaded. Add it to `ACTION_DEFINITION_FILES`.
-
-### `ACTION_DEFINITION_FILES`
-- **Meaning:** the action definitions (FHIR R4 ActivityDefinition JSON) that the protocol's `fire-event` actions point
-  at. The protocol service refuses a protocol whose action points at an action definition that is not loaded.
-- **Format:** space-separated paths. A glob works, for example `/opt/cce/action-definitions/*.json`. Paths with
-  spaces are not supported.
-- **Default:** empty = none.
-- **Read by:** [06-seed.sh](native.md#06-seedsh). They are loaded before the protocol, at the endpoint next to
-  `PROTOCOL_LOAD_URL`: `https://<INGRESS_HOST>/v1/protocol/action-definitions`. So `PROTOCOL_LOAD_URL` must be set
-  and end in `/protocol-definitions` (validated). Each file must be readable (validated). Same `PROTOCOL_AUTH`.
-- **Change later:** a file whose `url|version` is already loaded is not posted again. To change one, give it a new
-  `version` and point the protocol at it.
+  "Seed complete.". Fix the file and re-run.
 
 ## Automation
 
