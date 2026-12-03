@@ -1,0 +1,174 @@
+{
+  "_comment": [
+    "OpenHIM clients and channels, applied through the Core API by one-click-installer/lib/hie/openhim-setup.sh (create or update, by",
+    "clientID / channel name; channels and clients that are not in this file are left alone). Passwords are NOT here: each client",
+    "gets a password in Infisical /hie, key OPENHIM_CLIENT_PASSWORD_<CLIENTID in upper case, '-' as '_'> (generated unless the",
+    "seed file sets it; HIE_OPENHIM_CLIENT_PASSWORDS=keep leaves the password of an existing client alone).",
+    "Every channel routes to the emitter adaptor's POST /inbound, which forwards to the CCE collector. Every route host is the",
+    "adaptor's Service name (k8s/hie/openhim/openhim-cce-emitter-adaptor.yaml). The eBUZIMA channel's primary route is the",
+    "public HAPI FHIR test server, as in the dev environment it comes from: change it before real patient data goes through it."
+  ],
+  "clients": [
+    {
+      "clientID": "openmrs-fhir-client",
+      "name": "OPENMRS FHIR Client",
+      "roles": [
+        "openmrs"
+      ]
+    },
+    {
+      "clientID": "spice-fhir-client",
+      "name": "SPICE FHIR Client",
+      "roles": [
+        "spice"
+      ]
+    },
+    {
+      "clientID": "spice-facility-client",
+      "name": "SPICE Facility FHIR Client",
+      "roles": [
+        "spice-facility"
+      ]
+    },
+    {
+      "clientID": "ebuzima-emr-client",
+      "name": "eBUZIMA EMR Client",
+      "roles": [
+        "ebuzima-emr-client-role"
+      ]
+    }
+  ],
+  "channels": [
+    {
+      "name": "OPENMRS FHIR Channel",
+      "urlPattern": "^/openmrs/fhir/.*$",
+      "methods": [
+        "POST",
+        "PUT"
+      ],
+      "type": "http",
+      "allow": [
+        "openmrs"
+      ],
+      "authType": "private",
+      "timeout": 30000,
+      "status": "enabled",
+      "routes": [
+        {
+          "name": "CCE Emitter Adaptor",
+          "type": "http",
+          "status": "enabled",
+          "secured": false,
+          "host": "openhim-cce-emitter-adaptor",
+          "port": 8082,
+          "path": "/inbound",
+          "primary": true,
+          "forwardAuthHeader": false
+        }
+      ]
+    },
+    {
+      "name": "SPICE FHIR Channel",
+      "urlPattern": "^/fhir/.*$",
+      "methods": [
+        "POST",
+        "PUT"
+      ],
+      "type": "http",
+      "allow": [
+        "spice"
+      ],
+      "authType": "private",
+      "timeout": 30000,
+      "status": "enabled",
+      "routes": [
+        {
+          "name": "CCE Emitter Adaptor",
+          "type": "http",
+          "status": "enabled",
+          "secured": false,
+          "host": "openhim-cce-emitter-adaptor",
+          "port": 8082,
+          "path": "/inbound",
+          "primary": true,
+          "forwardAuthHeader": false
+        }
+      ]
+    },
+    {
+      "name": "SPICE FACILITY FHIR Channel",
+      "urlPattern": "^/spice-facility/fhir/.*$",
+      "methods": [
+        "POST",
+        "PUT"
+      ],
+      "type": "http",
+      "allow": [
+        "spice-facility"
+      ],
+      "authType": "private",
+      "timeout": 30000,
+      "status": "enabled",
+      "routes": [
+        {
+          "name": "CCE Emitter Adaptor",
+          "type": "http",
+          "status": "enabled",
+          "secured": false,
+          "host": "openhim-cce-emitter-adaptor",
+          "port": 8082,
+          "path": "/inbound",
+          "primary": true,
+          "forwardAuthHeader": false
+        }
+      ]
+    },
+    {
+      "name": "eBUZIMA EMR Channel",
+      "urlPattern": "^/ebuzima/.*$",
+      "methods": [
+        "GET",
+        "POST",
+        "DELETE",
+        "PUT",
+        "OPTIONS",
+        "HEAD",
+        "TRACE",
+        "CONNECT",
+        "PATCH"
+      ],
+      "type": "http",
+      "allow": [
+        "ebuzima-emr-client",
+        "ebuzima-emr-client-role"
+      ],
+      "authType": "private",
+      "status": "enabled",
+      "routes": [
+        {
+          "name": "HAPI FHIR Server (Public)",
+          "type": "http",
+          "status": "enabled",
+          "secured": true,
+          "host": "hapi.fhir.org",
+          "port": 443,
+          "path": "",
+          "pathTransform": "s/\\/ebuzima\\/fhir/\\/baseR4/",
+          "primary": true,
+          "forwardAuthHeader": false
+        },
+        {
+          "name": "CCE Emitter Adaptor",
+          "type": "http",
+          "status": "enabled",
+          "secured": false,
+          "host": "openhim-cce-emitter-adaptor",
+          "port": 8082,
+          "path": "/inbound",
+          "primary": false,
+          "forwardAuthHeader": false
+        }
+      ]
+    }
+  ]
+}

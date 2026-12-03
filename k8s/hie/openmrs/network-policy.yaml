@@ -1,0 +1,78 @@
+# Isolation of the OpenMRS namespace — the same idea as k8s/base/network-policy.yaml (see k8s/hie/openhim/network-policy.yaml).
+# The HIE paths on top:
+#   out  openmrs-cce-emitter-adaptor   -> openhim-core:5001 (HIE_OPENHIM_NAMESPACE)   the OpenMRS FHIR channel
+#   in   CCE intelligence service (HIE_CCE_NAMESPACE) -> openmrs-cce-receiver-adaptor:8080   care actions -> OpenMRS
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: hie-isolation
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector: {}
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+  egress:
+    - to:
+        - podSelector: {}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: hie-emitter-to-openhim
+spec:
+  podSelector:
+    matchLabels:
+      app: openmrs-cce-emitter-adaptor
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ${HIE_OPENHIM_NAMESPACE}
+          podSelector:
+            matchLabels:
+              app: openhim-core
+      ports:
+        - protocol: TCP
+          port: 5001
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: hie-cce-to-receiver
+spec:
+  podSelector:
+    matchLabels:
+      app: openmrs-cce-receiver-adaptor
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ${HIE_CCE_NAMESPACE}
+          podSelector:
+            matchLabels:
+              app: cce-intelligence-service
+      ports:
+        - protocol: TCP
+          port: 8080
