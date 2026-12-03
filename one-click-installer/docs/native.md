@@ -20,7 +20,7 @@ The step files are numbered by history, not by run order. `install-all.sh` runs 
 | 3c | [log-retention.sh](#log-retentionsh) `install` | daily removal of logs older than `LOG_RETENTION_DAYS` |
 | 4 | [rollout-changed.sh](lib-day2.md#rollout-changedsh) `capture`, [05-k8s-deploy.sh](#05-k8s-deploysh), then `rollout-changed.sh restart` | k3s namespace |
 | 4c | [redeploy.sh](lib-day2.md#redeploysh) (only with `--pull-images`) | force image pulls |
-| 6 | [04-data-pipeline.sh](#04-data-pipelinesh) | ClickHouse schema, CDC, Debezium connector, CDC topics, [queue watchdog](#ch-kafka-watchdogsh) |
+| 6 | [04-data-pipeline.sh](#04-data-pipelinesh) | ClickHouse schema, CDC, Debezium connector, CDC topics |
 | 7 | [06-seed.sh](#06-seedsh) (skipped with `--skip-seed`) | gateway permissions, Keycloak realm, optional protocol |
 
 (Step 5 in the script's output is only a message: the `ccedb` tables are created by the CCE services themselves when
@@ -49,7 +49,6 @@ Contents:
 [05-k8s-deploy.sh](#05-k8s-deploysh) ·
 [04-data-pipeline.sh](#04-data-pipelinesh) ·
 [06-seed.sh](#06-seedsh) ·
-[ch-kafka-watchdog.sh](#ch-kafka-watchdogsh) ·
 [log-retention.sh](#log-retentionsh)
 
 ---
@@ -383,7 +382,7 @@ connector that streams `ccedb` changes into Kafka (and from there into ClickHous
 **Reads.** `CLICKHOUSE_PASSWORD`, `POSTGRES_PASSWORD`, `POSTGRES_READ_ONLY_PASSWORD` (required). `CLICKHOUSE_USER`
 (`cce_pipeline`), `CH_HTTP` (`http://localhost:8123`), `POSTGRES_USER` (`admin`), `POSTGRES_DB` (`ccedb`),
 `POSTGRES_READ_ONLY_USER` (`cce_cdc_user`), `POSTGRES_PORT` (5432), `CONNECT_URL` (`http://localhost:8083`),
-`CDC_TABLE_WAIT_SECS` (1200), `CH_TCP_PORT` (9000), `KAFKA_HOME` (`/opt/kafka`), `KAFKA_LOCAL_BOOTSTRAP`
+`CDC_TABLE_WAIT_SECS` (1200), `KAFKA_HOME` (`/opt/kafka`), `KAFKA_LOCAL_BOOTSTRAP`
 (`localhost:9092`). Files under `data-pipeline/`.
 
 **Changes.**
@@ -406,7 +405,6 @@ connector that streams `ccedb` changes into Kafka (and from there into ClickHous
    `table.include.list`) with `--if-not-exists`, using the connector's `topic.creation.default.partitions` /
    `replication.factor`. Debezium only creates a topic with a table's first change; until then that table's
    ClickHouse queue logs `Can't get assignment` twice a second (it filled a 1 GB `clickhouse-server.err.log`).
-7. **Watchdog.** `ch-kafka-watchdog.sh install` (see [below](#ch-kafka-watchdogsh)).
 
 **Safe to re-run?** Yes. The SQL uses `IF NOT EXISTS`; the connector is updated, not duplicated; a FAILED task from
 an earlier run is restarted.
@@ -427,43 +425,6 @@ curl -s 'http://localhost:8123/?user=cce_pipeline&password=…' --data-binary 'S
 - The connector reaches PostgreSQL on `localhost`, so it survives IP changes. If something re-registers it with an IP,
   [connector-repoint.sh](tools.md#connector-repointsh) fixes it.
 - Schema changes on an existing environment: [redeploy-clickhouse.sh](lib-day2.md#redeploy-clickhousesh).
-
----
-
-## ch-kafka-watchdog.sh
-
-[`lib/native/ch-kafka-watchdog.sh`](../lib/native/ch-kafka-watchdog.sh)
-
-**Purpose.** Re-attaches a ClickHouse Kafka-engine queue that lost its partition assignment and does not get it back. After
-the broker drops a consumer (e.g. the broker was briefly fenced during a disk stall), ClickHouse can stay in
-`Can't get assignment. Will keep trying.` for good: that queue's rows stop reaching ClickHouse while PostgreSQL, Debezium
-and the topic are fine. `DETACH` + `ATTACH` of the queue fixes it, and the queue resumes from its committed offset.
-
-**Called by / when to run.** `install` from [04-data-pipeline.sh](#04-data-pipelinesh) step 7. `check` from
-`cce-ch-kafka-watchdog.timer` every 2 minutes.
-
-**Usage.** `sudo bash one-click-installer/lib/native/ch-kafka-watchdog.sh [check|install|uninstall]`
-
-**Reads.** `CH_TCP_PORT` (9000), `CH_DATABASE` (`cce_analytics`), `KAFKA_HOME` (`/opt/kafka`), `KAFKA_BOOTSTRAP`
-(`localhost:9092`); `install` stores them in `/etc/cce/ch-kafka-watchdog.env`.
-
-**Changes.** `install`: `/usr/local/lib/cce/ch-kafka-watchdog.sh`, `/etc/cce/ch-kafka-watchdog.env`,
-`cce-ch-kafka-watchdog.service` (oneshot, `DynamicUser`, read-only system) and `.timer`. `check`: a queue that a
-materialized view reads from, whose consumers have no partition assigned and whose topics all exist, is re-attached when
-that is so on two checks in a row. Kafka is asked for topics only when some queue is unassigned; when Kafka does not
-answer, nothing is re-attached. A queue it detached but could not attach again is retried on every run and fails the unit.
-
-**Safe to re-run?** Yes.
-
-**Verify.**
-```bash
-systemctl list-timers cce-ch-kafka-watchdog.timer
-journalctl -u cce-ch-kafka-watchdog | grep ch-kafka-watchdog:       # what it saw and did
-clickhouse-client -q "SELECT table FROM system.kafka_consumers WHERE length(assignments.topic) = 0"   # normally empty
-```
-
-**Notes.** A deliberately detached queue, or one whose materialized view is detached, is left alone. Pause with
-`systemctl stop cce-ch-kafka-watchdog.timer`.
 
 ---
 

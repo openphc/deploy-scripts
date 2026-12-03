@@ -12,7 +12,7 @@
 # CH_HTTP / CONNECT_URL default to STANDARD ports (8123 / 8083) — correct for a dedicated machine.
 # PROD's wrapper overrides both to its historical shifted values (8124 / 8086).
 #
-#   - Step 5 pre-creates every CDC topic and installs cce-ch-kafka-watchdog.timer (ch-kafka-watchdog.sh, next to this script).
+#   - Step 5 pre-creates every CDC topic (Debezium would create each one only with its table's first change).
 #
 # Run AFTER 01–03 and AFTER ccedb has the CCE tables (created by the services on first start).
 set -euo pipefail
@@ -165,11 +165,11 @@ fi
 sleep 5
 curl -s "$CONNECT_URL/connectors/$NAME/status" | python3 -m json.tool 2>/dev/null | grep -iE 'state' | head
 
-echo "=== [$ENVCODE 5/5] pre-create the CDC topics + ClickHouse Kafka-queue watchdog ==="
+echo "=== [$ENVCODE 5/5] pre-create the CDC topics ==="
 # Debezium creates a table's topic only with its first change, so a table that is still empty (action_definition,
 # receiver_adaptor, … on a new environment) has no topic. Its ClickHouse queue then logs "Can't get assignment" twice a second
-# for as long as the table stays empty (a reference UAT reached a 1 GB clickhouse-server.err.log), and a watchdog could not
-# tell it from a queue that is really stuck. Create every topic up front, the way the connector would (topic.creation.*).
+# for as long as the table stays empty (a reference UAT reached a 1 GB clickhouse-server.err.log), which also hides a queue
+# that is really stuck. Create every topic up front, the way the connector would (topic.creation.*).
 KAFKA_HOME="${KAFKA_HOME:-/opt/kafka}"
 KAFKA_LOCAL_BOOTSTRAP="${KAFKA_LOCAL_BOOTSTRAP:-localhost:9092}"
 CDC_TOPICS="$(printf '%s' "$PAYLOAD" | python3 -c '
@@ -187,7 +187,3 @@ while read -r topic parts rf; do
 done <<< "$CDC_TOPICS"
 EXISTING="$("$KAFKA_HOME/bin/kafka-topics.sh" --bootstrap-server "$KAFKA_LOCAL_BOOTSTRAP" --list 2>/dev/null || true)"
 echo "  CDC topics present: $(awk '{print $1}' <<< "$CDC_TOPICS" | grep -cxF -f <(printf '%s\n' "$EXISTING") || true) of $(grep -c . <<< "$CDC_TOPICS")"
-
-# A queue that lost its partition assignment (seen after the broker was briefly fenced) never gets it back on its own.
-sudo env CH_TCP_PORT="${CH_TCP_PORT:-9000}" CH_DATABASE=cce_analytics KAFKA_HOME="$KAFKA_HOME" KAFKA_BOOTSTRAP="$KAFKA_LOCAL_BOOTSTRAP" \
-  bash "$HERE/ch-kafka-watchdog.sh" install
