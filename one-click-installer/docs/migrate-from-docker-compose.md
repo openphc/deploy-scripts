@@ -75,6 +75,13 @@ Since this guide was written it checks for the server itself.
 
 - **Insights login on the new host.** The restored `cce-insights-ui` client only allows the old Insights URL. Add
   `https://<INGRESS_HOST>/insights/*` to its redirect URIs and `https://<INGRESS_HOST>` to its web origins.
+- **Login theme.** The installer sets the realm's login theme to `cce-insights-theme`. A restored client can override it with
+  its own `login_theme`. A client from the old layout often names `insights-ui-theme`, which no longer exists, and Keycloak
+  then logs "Failed to find LOGIN theme" and shows its stock page. Clear the client's login theme so it inherits the realm's
+  (Admin console → client → Login settings → Login theme, or the `login_theme` attribute through the admin API).
+- **Extra Postgres roles.** Table grants to a role created by hand (for example a read-only role for tests) may not all come
+  back with `pg_restore`. Grant again what the role needs, for example `GRANT SELECT ON ALL TABLES IN SCHEMA public`, plus
+  `ALTER DEFAULT PRIVILEGES` for tables created later.
 - **Receiver adaptor records.** The intelligence service's records still name docker containers, for example
   `http://openmrs-cce-receiver-adaptor:8080/…`. Point them at the k3s Services with `PUT /v1/receiver-adaptors/{id}` on the
   intelligence service, for example `http://openmrs-cce-receiver-adaptor.<openmrs ns>.svc.cluster.local:8080/…`.
