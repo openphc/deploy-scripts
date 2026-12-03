@@ -1,56 +1,60 @@
 name: Deploy CCE Services
 
+# Rolls a service on the DEV machine to the image its tag points to now. Called by each service repository's
+# "trigger-deploy" job after it pushed a new image (workflow_dispatch with target_env and service), or by hand.
+#
+# DEV (13.206.132.44) runs the one-click installer layout since 2026-12-03: CCE in k3s (namespace cce-dev), OpenHIM and
+# OpenMRS in namespaces of their own, no docker. Nothing is copied to the machine any more. The workflow signs in with
+# DEV_SSH_KEY, whose authorized_keys line there is restricted to ONE command: /usr/local/bin/cce-ci-deploy, which accepts
+# only "deploy <service>" (or "deploy all") for a fixed list of services and runs an image-only rollout:
+#   CCE services   one-click-installer/lib/redeploy.sh cce-dev <deployment>   (REFRESH_ENV=0: configuration untouched)
+#   OpenHIM / OpenMRS adaptors   kubectl rollout restart in their namespace
+# A service only moves when its tag moved: pinned versions (e.g. v28) stay where they are.
 on:
   workflow_dispatch:
     inputs:
       target_env:
-        description: "Select the environment to deploy"
+        description: "Environment to deploy to"
         required: true
         type: choice
+        default: dev
         options:
           - dev
+      service:
+        description: "Repository name of the service to roll (e.g. cce-matcher-service), or 'all' for every CCE service"
+        required: false
+        type: string
+        default: all
+
+concurrency:
+  group: deploy-${{ github.event.inputs.target_env }}
+  cancel-in-progress: false
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     env:
       TARGET_ENV: ${{ github.event.inputs.target_env }}
-
+      SERVICE: ${{ github.event.inputs.service || 'all' }}
     steps:
-      - name: Confirm environment input
-        run: echo "Deploying to $TARGET_ENV"
-        shell: bash
+      - name: Check the input
+        run: |
+          case "$SERVICE" in
+            *[!a-z0-9-]*|"") echo "::error::service must be a repository name (a-z, 0-9, -) or 'all', got '$SERVICE'"; exit 1;;
+          esac
+          echo "Rolling '$SERVICE' on $TARGET_ENV"
 
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Sync files to Dev Host
-        uses: burnett01/rsync-deployments@8.0.5
-        with:
-          switches: -av --exclude='.git' --exclude='.github' --exclude='.gitignore'
-          path: ./
-          remote_path: ${{ vars.DEV_REMOTE_PROJECT_PATH }}
-          remote_host: ${{ secrets.DEV_HOST }}
-          remote_user: ${{ secrets.DEV_USER }}
-          remote_key: ${{ secrets.DEV_SSH_KEY }}
-
-      - name: Deploy to dev
+      - name: Roll the service on DEV
         if: env.TARGET_ENV == 'dev'
-        uses: appleboy/ssh-action@v1.2.2
-      
-        with:
-          host: ${{ secrets.DEV_HOST }}
-          username: ${{ secrets.DEV_USER }}
-          key: ${{ secrets.DEV_SSH_KEY }}
-          script: |
-            set -Eeuo pipefail
-            REMOTE_PROJECT_PATH="${{ vars.DEV_REMOTE_PROJECT_PATH }}"
-            if [ -z "${REMOTE_PROJECT_PATH}" ]; then
-              echo "Set the DEV_REMOTE_PROJECT_PATH repository variable to the project directory on the dev host."
-              exit 1
-            fi
-            cd "${REMOTE_PROJECT_PATH}"
-            COMPOSE_FILE="${REMOTE_PROJECT_PATH}/docker-compose.yml"
-            # CCE service images: full ghcr.io/openphc/... URLs in .env on this host (see .env.example).
-            docker compose -f "${COMPOSE_FILE}" pull
-            docker compose -f "${COMPOSE_FILE}" up -d --remove-orphans
+        env:
+          DEV_HOST: ${{ secrets.DEV_HOST }}
+          DEV_USER: ${{ secrets.DEV_USER }}
+          DEV_SSH_KEY: ${{ secrets.DEV_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          printf '%s\n' "$DEV_SSH_KEY" > "$RUNNER_TEMP/dev_key"
+          ssh -i "$RUNNER_TEMP/dev_key" -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=20 \
+              -o ServerAliveInterval=30 "$DEV_USER@$DEV_HOST" "deploy $SERVICE"
+          rm -f "$RUNNER_TEMP/dev_key"
