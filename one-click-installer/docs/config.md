@@ -447,6 +447,8 @@ clinical findings, and forwards them to the collector.
 - **Change later:** 06 reads the protocol's `url` and `version` from the file and lists what is loaded at
   `PROTOCOL_LOAD_URL`. If that `url|version` is already there it is not posted again, so re-runs are safe. To load a
   new protocol version, change `version` in the file (or point `PROTOCOL_FILE` at the new one) and re-run.
+- **If it is refused:** the seed step stops with an error and prints the service's answer. It does not say
+  "Seed complete.". Fix the file and re-run.
 
 ## Automation
 

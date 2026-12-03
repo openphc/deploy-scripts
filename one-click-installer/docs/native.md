@@ -503,16 +503,18 @@ realm, its login theme, the emitter's inbound Basic authentication, and optional
    loaded protocols (`GET <PROTOCOL_LOAD_URL>?size=500`). If that `url|version` is already loaded, prints
    `already loaded (<status>) — not posted again`. Otherwise wraps the file as
    `{"planDefinitionJson": "<file as a string>"}` and POSTs it with `Authorization: $PROTOCOL_AUTH`, printing the HTTP
-   code.
+   code. Any answer other than 2xx stops the script with exit code 1 and prints the service's answer (or "no answer").
+   The one exception is a 400 saying the `url|version` already exists: that counts as loaded.
 
 **Safe to re-run?** Yes. The permissions SQL and the emitter row are idempotent. The realm is imported only once (an
 existing realm is not updated from the file). Keycloak inbound objects and the Insights user are created only if missing. The protocol is not
 posted again when the same `url|version` is loaded. If the list cannot be read (for example the token lacks read
-rights), the script posts and the service rejects the duplicate.
+rights), the script posts, the service rejects the duplicate, and the script counts it as loaded.
 
 **Verify.** `realm import HTTP=201` on first run, `cce realm already exists — skipping` after. `login theme … HTTP=204`.
 Open `https://<INGRESS_HOST>/insights/` — the login page shows the CCE theme; sign in with the Insights login from
-show-credentials.sh. Protocol: `HTTP=2xx`.
+show-credentials.sh. Protocol: `HTTP=2xx` or `already loaded`, then `Seed complete.`. A refused protocol prints
+`✗ … was NOT loaded` with the service's answer, and the step fails.
 
 **Notes.**
 - `✗ keycloak did not become ready` usually means an image pull is still running or the theme hostPath is wrong:

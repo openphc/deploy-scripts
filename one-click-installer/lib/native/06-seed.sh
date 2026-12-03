@@ -95,12 +95,28 @@ except Exception: pass' || true)"
   if printf '%s\n' "$LOADED" | grep -qF "$CANON "; then
     echo "  protocol $CANON already loaded ($(printf '%s\n' "$LOADED" | grep -F "$CANON " | awk '{print $2}' | head -1)) — not posted again"
   else
-    WRAPPED="$(mktemp)"
+    WRAPPED="$(mktemp)"; ANSWER="$(mktemp)"
     python3 -c 'import json,sys;print(json.dumps({"planDefinitionJson":open(sys.argv[1]).read()}))' "$PROTOCOL_FILE" > "$WRAPPED"
-    curl -s -w '\n  HTTP=%{http_code}\n' -X POST "$PROTOCOL_LOAD_URL" \
+    CODE="$(curl -s -o "$ANSWER" -w '%{http_code}' --max-time 60 -X POST "$PROTOCOL_LOAD_URL" \
       -H 'Content-Type: application/json' ${PROTOCOL_AUTH:+-H "Authorization: $PROTOCOL_AUTH"} \
-      --data-binary @"$WRAPPED"
-    rm -f "$WRAPPED"
+      --data-binary @"$WRAPPED")" || true
+    CODE="${CODE:-000}"
+    echo "  protocol $CANON HTTP=$CODE"
+    # Stop unless the service took it: a refused protocol must not end in "Seed complete.".
+    # A 400 "already exists" is fine: the list above could not be read (e.g. the token has no read right), so it was
+    # posted again.
+    REFUSED=false
+    case "$CODE" in
+      2??) ;;
+      400) if grep -q 'already exists for url=' "$ANSWER"; then echo "  protocol $CANON was already loaded"; else REFUSED=true; fi ;;
+      *) REFUSED=true ;;
+    esac
+    if [ "$REFUSED" = true ]; then
+      if [ "$CODE" = 000 ]; then echo "  ✗ protocol $CANON was NOT loaded: no answer from $PROTOCOL_LOAD_URL"
+      else echo "  ✗ protocol $CANON was NOT loaded. The protocol service answered:"; head -c 2000 "$ANSWER"; echo; fi
+    fi
+    rm -f "$WRAPPED" "$ANSWER"
+    [ "$REFUSED" = false ] || exit 1
   fi
 else
   echo "  skipped (set PROTOCOL_FILE=<PlanDefinition.json>, PROTOCOL_LOAD_URL=https://\${INGRESS_HOST}/v1/protocol/protocol-definitions"
