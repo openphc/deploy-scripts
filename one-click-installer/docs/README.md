@@ -20,6 +20,8 @@ how to check it worked.
 - [tools.md](tools.md) — `tools/`: IP drift check, environment fingerprint and parity, connector repoint.
 - [hie.md](hie.md) — the HIE add-on (`install-hie.sh`): OpenHIM and OpenMRS next to a CCE environment, in their own
   namespaces, without Beckn; moving a docker-compose OpenHIM / OpenMRS into it.
+- [migrate-from-docker-compose.md](migrate-from-docker-compose.md) — moving a docker-compose CCE (with OpenHIM / OpenMRS)
+  to this layout with its data: restore order, Flyway history, Keycloak, receiver addresses, old hostnames.
 - [upgrade-2.0-to-2.1.md](upgrade-2.0-to-2.1.md) — moving an environment installed from `release-2.0.0` to
   `release-2.1.0`: what changes, the steps, how to verify and how to roll back.
 
