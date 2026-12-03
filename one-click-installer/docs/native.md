@@ -499,20 +499,26 @@ realm, its login theme, the emitter's inbound Basic authentication, and optional
    `gateway-service` to `cce-gateway` in a realm imported earlier), [keycloak-inbound-basic.sh](lib-install.md#keycloak-inbound-basicsh),
    [keycloak-gateway-role-sync.sh](lib-install.md#keycloak-gateway-role-syncsh) (the client of the gateway's role sync) and
    [keycloak-insights-user.sh](lib-install.md#keycloak-insights-usersh) (the default Insights sign-in user).
-3. If `PROTOCOL_FILE` and `PROTOCOL_LOAD_URL` are both set: reads the PlanDefinition's `url` and `version`, lists the
-   loaded protocols (`GET <PROTOCOL_LOAD_URL>?size=500`). If that `url|version` is already loaded, prints
-   `already loaded (<status>) — not posted again`. Otherwise wraps the file as
-   `{"planDefinitionJson": "<file as a string>"}` and POSTs it with `Authorization: $PROTOCOL_AUTH`, printing the HTTP
-   code.
+3. If `PROTOCOL_LOAD_URL` is set, loads the action definitions, then the protocol:
+   - Each file in `ACTION_DEFINITION_FILES` first, at `…/v1/protocol/action-definitions` (next to
+     `PROTOCOL_LOAD_URL`), wrapped as `{"definitionJson": "<file as a string>"}`.
+   - Then `PROTOCOL_FILE`, at `PROTOCOL_LOAD_URL`, wrapped as `{"planDefinitionJson": "<file as a string>"}`.
+   - For each: reads the file's `url` and `version` and lists what is loaded (`GET <endpoint>?size=500`). If that
+     `url|version` is there, prints `already loaded (<status>) — not posted again`. Otherwise POSTs it with
+     `Authorization: $PROTOCOL_AUTH` and prints the HTTP code.
+   - Any answer other than 2xx stops the script with exit code 1 and prints the service's answer (or "no answer").
+     The one exception is a 400 saying the `url|version` already exists: that counts as loaded.
 
 **Safe to re-run?** Yes. The permissions SQL and the emitter row are idempotent. The realm is imported only once (an
-existing realm is not updated from the file). Keycloak inbound objects and the Insights user are created only if missing. The protocol is not
-posted again when the same `url|version` is loaded. If the list cannot be read (for example the token lacks read
-rights), the script posts and the service rejects the duplicate.
+existing realm is not updated from the file). Keycloak inbound objects and the Insights user are created only if missing. The protocol and
+each action definition are not posted again when the same `url|version` is loaded. If the list cannot be read
+(for example the token lacks read rights), the script posts, the service rejects the duplicate, and the script counts
+it as loaded.
 
 **Verify.** `realm import HTTP=201` on first run, `cce realm already exists — skipping` after. `login theme … HTTP=204`.
 Open `https://<INGRESS_HOST>/insights/` — the login page shows the CCE theme; sign in with the Insights login from
-show-credentials.sh. Protocol: `HTTP=2xx`.
+show-credentials.sh. Protocol and action definitions: `HTTP=2xx` or `already loaded`, then `Seed complete.`. A
+refused definition prints `✗ … was NOT loaded` with the service's answer, and the step fails.
 
 **Notes.**
 - `✗ keycloak did not become ready` usually means an image pull is still running or the theme hostPath is wrong:
