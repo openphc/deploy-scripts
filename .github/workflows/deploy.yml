@@ -7,7 +7,7 @@ name: Deploy CCE Services
 # GitHub dispatches a workflow only if a file of the same name is on the default branch (main has the old docker-compose
 # deploy.yml); the run then uses THIS file, from the ref given in the dispatch, including its inputs.
 #
-# DEV (13.206.132.44) runs the one-click installer layout since 2026-12-03: CCE in k3s (namespace cce-dev), OpenHIM and
+# DEV runs the one-click installer layout since 2026-12-03: CCE in k3s (namespace cce-dev), OpenHIM and
 # OpenMRS in namespaces of their own, no docker. Nothing is copied to the machine any more. The workflow signs in with
 # DEV_SSH_KEY, whose authorized_keys line there is restricted to ONE command: /usr/local/bin/cce-ci-deploy, which accepts
 # only "deploy <service>" (or "deploy all") for a fixed list of services and runs an image-only rollout:
@@ -30,8 +30,11 @@ on:
         type: string
         default: all
 
+# One group per environment AND service. GitHub keeps one running and one pending run per group and cancels an older
+# pending run when a newer one queues, so a single group per environment dropped deploys whenever several services
+# merged within a minute. Per service, a dropped pending run only ever means a newer run of the same service.
 concurrency:
-  group: deploy-${{ github.event.inputs.target_env }}
+  group: deploy-${{ github.event.inputs.target_env }}-${{ github.event.inputs.service || 'all' }}
   cancel-in-progress: false
 
 jobs:
@@ -48,6 +51,13 @@ jobs:
             *[!a-z0-9-]*|"") echo "::error::service must be a repository name (a-z, 0-9, -) or 'all', got '$SERVICE'"; exit 1;;
           esac
           echo "Rolling '$SERVICE' on $TARGET_ENV"
+
+      # trigger-deploy dispatches this right after its docker push. A rollout a few seconds later has resolved the
+      # moving tag to the PREVIOUS image (seen 2026-12-03: pushed 12:03:31, pulled the old digest at 12:03:48), so give
+      # the registry a moment. A run for 'all' (started by hand) skips the wait.
+      - name: Let the registry settle
+        if: env.SERVICE != 'all'
+        run: sleep 60
 
       - name: Roll the service on DEV
         if: env.TARGET_ENV == 'dev'
