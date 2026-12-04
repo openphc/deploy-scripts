@@ -84,7 +84,7 @@ Environment variables also override any config key: `sudo env IS_CLOUD_DEPLOYMEN
 | 1 | prerequisites: machine + outbound checks, k3s, Infisical CLI (docker only if a docker runtime is chosen) | `lib/prereqs.sh` |
 | 2 | Infisical project + machine identity (local instance if configured: native, or migrated from docker) | `lib/infisical-native.sh` (`lib/infisical-local.sh` for `LOCAL_INFISICAL_RUNTIME=docker`), `lib/infisical-bootstrap.sh` |
 | 3 | seed configuration into Infisical | `lib/infisical-seed.sh` |
-| 4 | generate `k8s/overlays/<OVERLAY_NAME>` from the template, set the matcher's calendar time zone, apply image versions, choose the data-pipeline version | `lib/generate-overlay.sh`, `lib/apply-calendar-zone.sh`, `lib/apply-image-pins.sh`, `lib/sync-data-pipeline.sh` |
+| 4 | generate `k8s/overlays/<OVERLAY_NAME>` from the template, apply image versions, choose the data-pipeline version | `lib/generate-overlay.sh`, `lib/apply-image-pins.sh`, `lib/sync-data-pipeline.sh` |
 | 5 | pre-flight: every overlay variable has a value; dry render (nothing applied) | `lib/overlay-vars-check.sh`, `lib/dry-render.sh` |
 | 6 | Postgres+Kafka → ClickHouse → Connect → exporters → k3s deploy → CDC pipeline → seed | `lib/native/install-all.sh` (01–07) |
 | 6b | Portainer: native server + agent, admin, environments | `lib/portainer.sh`, `lib/portainer-agent.yaml` |

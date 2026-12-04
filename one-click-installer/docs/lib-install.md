@@ -15,7 +15,6 @@ Contents:
 [prereqs.sh](#prereqssh) ·
 [generate-overlay.sh](#generate-overlaysh) ·
 [overlay-secret-keys.sh](#overlay-secret-keyssh) ·
-[apply-calendar-zone.sh](#apply-calendar-zonesh) ·
 [apply-emitter.sh](#apply-emittersh) ·
 [emitter-lib.sh](#emitter-libsh) ·
 [keycloak-cce-gateway-client.sh](#keycloak-cce-gateway-clientsh) ·
@@ -243,47 +242,6 @@ is missing there. Other parts of the overlay are not touched.
 
 **Verify.** `overlay cce-secrets: added <KEY>, … (from the template)` when it added lines, otherwise
 `overlay cce-secrets: every template key present`. Then `git diff k8s/overlays/<name>/kustomization.yaml`.
-
----
-
-## apply-calendar-zone.sh
-
-[`lib/apply-calendar-zone.sh`](../lib/apply-calendar-zone.sh)
-
-**Purpose.** Sets the matcher's calendar time zone in the overlay from the config key `CCE_CALENDAR_ZONE`. The matcher
-counts the days of a `calendar-day` step group in this zone. Rules and examples:
-[config.md → Calendar time zone](config.md#cce_calendar_zone).
-
-**Called by / when to run.** `install.sh` phase 4, on every run, after the overlay exists (fresh or reused). By hand
-only to change the zone without a full re-run (see Notes).
-
-**Usage.**
-```bash
-sudo env CCE_CALENDAR_ZONE=Africa/Nairobi bash one-click-installer/lib/apply-calendar-zone.sh <envcode>
-```
-
-**Reads.** `CCE_CALENDAR_ZONE` (default `UTC`), `OVERLAY_NAME`, the time-zone database `/usr/share/zoneinfo`.
-
-**Changes.** One line in the `cce-config` literals of `k8s/overlays/<OVERLAY_NAME>/kustomization.yaml`:
-`- CCE_CALENDAR_ZONE=<zone>`. If the line is there, it sets the value. If not (an overlay made before this key), it
-adds the line, with a comment, at the end of the `cce-config` literals. The value is written as text, not as
-`${CCE_CALENDAR_ZONE}`, so day-2 scripts that render the overlay without the config file (such as
-[redeploy.sh](lib-day2.md#redeploysh)) keep it. The matcher reads the key from `cce-config`
-(`k8s/base/services/cce-matcher-service.yaml`; `optional`, so an overlay without the line runs on `UTC`).
-
-**Safe to re-run?** Yes. Same input gives the same file.
-
-**Verify.** It prints `matcher calendar zone: <zone>  (<source>; unchanged | was <old> | line added to cce-config)`.
-After deploying: `sudo k3s kubectl -n cce-<env> exec deploy/cce-matcher-service -- printenv CCE_CALENDAR_ZONE`.
-
-**Notes.**
-- A name that is not an IANA time zone stops the script with `CONFIG: CCE_CALENDAR_ZONE='…' is not an IANA time-zone
-  name`. The check looks for the name in `/usr/share/zoneinfo`. `TZ=<name> date` is no check: it takes any text.
-- Changing the zone by hand, without a full install.sh re-run: run this script, then
-  `sudo bash one-click-installer/lib/redeploy.sh cce-<env> cce-matcher-service`. That applies the new `cce-config`
-  and restarts the matcher. The first time on an older environment, the matcher Deployment also needs its new
-  `CCE_CALENDAR_ZONE` entry, so deploy with [05-k8s-deploy.sh](native.md#05-k8s-deploysh) (or re-run install.sh)
-  instead.
 
 ---
 

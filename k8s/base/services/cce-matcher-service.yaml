@@ -100,9 +100,8 @@ spec:
             - name: MANAGEMENT_METRICS_TAGS_APPLICATION
               value: "cce-matcher-service"
             # The time zone in which a calendar-day step group counts its days (IANA name, e.g. Africa/Nairobi).
-            # One per environment, from the overlay's cce-config (one-click installer: CCE_CALENDAR_ZONE in the
-            # config, written by lib/apply-calendar-zone.sh). optional: an overlay without the key keeps the
-            # matcher's own default, UTC.
+            # One per environment, from the overlay's cce-config, set by hand (see docs/config.md,
+            # "Calendar time zone"). optional: an overlay without the key keeps the matcher's own default, UTC.
             - name: CCE_CALENDAR_ZONE
               valueFrom:
                 configMapKeyRef:
