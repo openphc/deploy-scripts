@@ -585,8 +585,10 @@ EMPTY/UNSET in Infisical: …` and exit 1. Exit 2 if the overlay file is missing
 - Optional variables (reported as `note`, not failures): `OPENHIM_CORE_HOST`, `OPENHIM_USERNAME`, `OPENHIM_PASSWORD`,
   `FACILITY_FILTER_IDS`, `INGRESS_HOST`, `ACME_EMAIL`, `GATEWAY_ALLOWED_ORIGINS`, `BASIC_AUTH_CLIENT_ID`,
   `CCE_OPSALERT_TIER1_CC`, `CCE_OPSALERT_TIER2_CC`, `CCE_OPSALERT_TIER3_CC`.
-- The usual failure on a new install is the intelligence-service SMTP and alert keys. Add them to the seed file
-  ([config.md → Required in the seed file](config.md#required-in-the-seed-file)) and re-run install.sh.
+- The intelligence ops-alert SMTP login and recipients (`CCE_INTELLIGENCE_SMTP_HOST`, `_USERNAME`, `_PASSWORD`,
+  `CCE_INTELLIGENCE_ALERT_EMAIL_TIER1..3`, `CCE_INTELLIGENCE_ALERT_NAME_TIER1..3`) get their own note when blank. That is
+  fine with the default `demo` intelligence build, which has no e-mail. A `demo-rw` build does not start without them:
+  add them to the seed file ([config.md](config.md#ops-alert-e-mail-settings-intelligence-demo-rw-builds-only)).
 - It checks only `kustomization.yaml`, not base manifests.
 
 ---

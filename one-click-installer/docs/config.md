@@ -562,10 +562,14 @@ Any key in the seed file that is not in `SPEC` is stored under `/platform`, so n
 > on **every** run and overwrites Infisical, so remove a key from the seed file once you manage it in Infisical.
 > Corollary: when a new installer version changes a default, existing environments keep their stored value.
 
-### Required in the seed file
+### Ops-alert e-mail settings (intelligence `demo-rw` builds only)
 
-These have no default and are not optional in [overlay-vars-check.sh](lib-install.md#overlay-vars-checksh). Without
-them phase 5 fails and nothing is installed. The intelligence service will not start without them.
+Only an intelligence build with ops alerts reads these: the `demo-rw` line (Rwanda). It does not start without them,
+so put them in the seed file when you deploy such a build.
+
+The default image (`cce-intelligence-service` from its `demo` branch) has no e-mail and no ops alerts. It ignores them,
+so leave them out. [overlay-vars-check.sh](lib-install.md#overlay-vars-checksh) reports them as a note when they are
+blank, not as a failure.
 
 ```
 CCE_INTELLIGENCE_SMTP_HOST=
@@ -639,8 +643,8 @@ organisation only.
 | `CCE_OPSALERT_TIER3_THRESHOLD_MINUTES` | /platform | default | `2880` |
 | `CCE_OPSALERT_TIER1_CC` … `TIER3_CC` | /platform | blank | |
 | `CCE_INTELLIGENCE_SMTP_PORT` | /platform | default | `587` |
-| `CCE_INTELLIGENCE_SMTP_HOST`, `_USERNAME`, `_PASSWORD` | /platform | blank | **required in seed** |
-| `CCE_INTELLIGENCE_ALERT_EMAIL_TIER1..3`, `CCE_INTELLIGENCE_ALERT_NAME_TIER1..3` | /platform | blank | **required in seed** |
+| `CCE_INTELLIGENCE_SMTP_HOST`, `_USERNAME`, `_PASSWORD` | /platform | blank | required in seed for a `demo-rw` intelligence build ([above](#ops-alert-e-mail-settings-intelligence-demo-rw-builds-only)) |
+| `CCE_INTELLIGENCE_ALERT_EMAIL_TIER1..3`, `CCE_INTELLIGENCE_ALERT_NAME_TIER1..3` | /platform | blank | required in seed for a `demo-rw` intelligence build ([above](#ops-alert-e-mail-settings-intelligence-demo-rw-builds-only)) |
 | `VM_HOST_IP`, `VM_HOST_CIDR` | /platform | detected | host IP, `<host IP>/32` |
 
 The emitter adaptor's settings are in `/emitter-adaptor`, whichever emitter is deployed. The `OPENHIM_*` keys are seeded

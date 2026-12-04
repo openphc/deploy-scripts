@@ -290,7 +290,7 @@ With a remote Infisical (`USE_LOCAL_INFISICAL=false`) only the `.creds`/`.meta` 
 admin login is whatever the operator used at install.
 
 **Verify.** The masked output lists every entry with a user name and `********`. `(not set)` means the key is empty in
-Infisical: expected for SMTP and OpenHIM until they are filled in, wrong for anything else.
+Infisical: expected for SMTP (always, with the default `demo` intelligence build, which sends no e-mail) and OpenHIM until they are filled in, wrong for anything else.
 
 **Notes.**
 - Changing an admin password: Keycloak, Grafana and Portainer keep it in their own database after the first start, so
