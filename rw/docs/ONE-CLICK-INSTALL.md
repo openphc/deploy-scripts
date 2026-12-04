@@ -248,6 +248,43 @@ As on PROD, the backups stay on this machine. Copy them somewhere else, or they 
 - **Adding a repo** takes more than a config line: it also needs a row in `rw/lib/source-services.sh` (how to build it), and a
   deployment for it in the k8s overlay.
 
+## Calendar time zone (Kigali)
+
+The matcher counts days for a "calendar day" visit in the time zone `CCE_CALENDAR_ZONE`. Left unset, that is **UTC**.
+Rwanda is UTC+2, so on UTC a check-in at 01:00 Kigali time joins the previous day's visit. Rwanda uses
+`Africa/Kigali`.
+
+It is one line in the overlay's `cce-config`. Details:
+[config.md](../../one-click-installer/docs/config.md#calendar-time-zone-matcher).
+
+- **A new overlay** is copied from the `prod` template, which has `- CCE_CALENDAR_ZONE=Africa/Kigali`. Nothing to do.
+- **An overlay made before this change** (today's `rw-uat` on .21 and `rw-prod` on .20) does not have the line. The
+  installer never regenerates an existing overlay, so add it by hand:
+
+1. In `k8s/overlays/<OVERLAY_NAME>/kustomization.yaml` (`rw-uat` on .21, `rw-prod` on .20), under
+   `configMapGenerator` → `name: cce-config` → `literals:`, add this line, indented like the lines around it:
+   ```yaml
+         - CCE_CALENDAR_ZONE=Africa/Kigali
+   ```
+   Spell it exactly: case matters, and nothing checks the name before it is deployed.
+2. Apply it and restart the matcher:
+   ```sh
+   sudo bash rw/redeploy-from-source.sh --config rw/config/uat.env --deploy-only --restart cce-matcher-service
+   ```
+3. Check it (`<envcode>` is `uat` or `prod`):
+   ```sh
+   sudo k3s kubectl -n cce-<envcode> exec deploy/cce-matcher-service -- printenv CCE_CALENDAR_ZONE   # Africa/Kigali
+   ```
+   A wrong name stops the matcher at start-up, with a time-zone error in its log. Fix the line and run step 2 again.
+
+The line stays: a re-run of `rw/one-click-install.sh` does not regenerate an existing overlay.
+
+**Before PROD.** PROD (.20) holds live data, so:
+- Do it on UAT first.
+- Do it at a quiet hour, for example late evening Kigali time, so no visit is open across the change.
+- Visits counted before the change stay as they are. From then on, events between 00:00 and 02:00 Kigali time count
+  on their own day. Tell whoever reads the dashboards which day the change was made.
+
 ## Day 2: new commits
 
 ```sh

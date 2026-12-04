@@ -63,6 +63,11 @@ configMapGenerator:
       # Resends the last tier's email daily once escalation reaches it — required, no default,
       # wired exactly like the kill switch above. Set in Infisical.
       - CCE_OPSALERT_REPEAT_INTERVAL_MINUTES=${CCE_OPSALERT_REPEAT_INTERVAL_MINUTES}
+      # cce-matcher-service: the time zone in which a calendar-day step group counts its days
+      # (IANA name). Rwanda: Africa/Kigali. A new overlay (rw-uat, rw-prod) is copied from this template
+      # and gets this line; an overlay made before it needs the line added by hand: see
+      # rw/docs/ONE-CLICK-INSTALL.md, "Calendar time zone (Kigali)".
+      - CCE_CALENDAR_ZONE=Africa/Kigali
 
 secretGenerator:
   - name: cce-secrets
