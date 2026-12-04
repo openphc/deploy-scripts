@@ -60,6 +60,7 @@ cat <<SUMMARY
  Exporters:          ${EXPORTER_RUNTIME:-systemd}   Portainer: $( [ "${PORTAINER_ENABLED:-true}" = true ] && echo "native ${PORTAINER_VERSION:-2.39.2} (127.0.0.1:9443, SSH tunnel)" || echo "not installed")
  Login theme:        $KEYCLOAK_THEME_DIR
  Emitter adaptor:    ${EMITTER_ADAPTOR:-openhim}
+ Calendar zone:      ${CCE_CALENDAR_ZONE:-UTC}   (the matcher counts calendar days in it)
  Data pipeline:      $( [ -n "${DATA_PIPELINE_REF:-}" ] && echo "${DATA_PIPELINE_REPO:-https://github.com/openphc/cce-data-pipeline.git} @ $DATA_PIPELINE_REF" || echo "data-pipeline/ in this repo")
  Versions:           k3s ${K3S_VERSION:-default}  ClickHouse ${CLICKHOUSE_VERSION:-26.5}  Postgres ${POSTGRES_VERSION:-16}  Kafka ${KAFKA_VERSION:-3.9.2}
  Creds dir:          $CREDS_DIR
@@ -111,6 +112,7 @@ phase "4/7 Kubernetes overlay k8s/overlays/$OVERLAY_NAME + emitter adaptor + ima
 if [ -d "$OVERLAY" ]; then echo "  exists — reusing (delete it to regenerate from '$OVERLAY_TEMPLATE')"
 else bash "$LIB/generate-overlay.sh" "$ENVCODE"; fi
 bash "$LIB/overlay-secret-keys.sh" "$ENVCODE"    # a reused overlay gets the cce-secrets keys added to the template since
+bash "$LIB/apply-calendar-zone.sh" "$ENVCODE"    # CCE_CALENDAR_ZONE -> the overlay's cce-config (matcher's calendar days)
 echo "  image versions (from the config):"
 bash "$LIB/apply-emitter.sh" "$ENVCODE"
 bash "$LIB/apply-image-pins.sh" "$ENVCODE"

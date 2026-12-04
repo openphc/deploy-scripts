@@ -42,6 +42,7 @@ This page covers every key in the installer config file, the environment-only va
 | `LOG_RETENTION_DAYS` not a whole number of 1 or more | `CONFIG: LOG_RETENTION_DAYS …` |
 | `INGRESS_HOST` set but `ACME_EMAIL` empty | `CONFIG: INGRESS_HOST is set (TLS) but ACME_EMAIL is empty` |
 | `SEED_ENV_FILE` or `PROTOCOL_FILE` set but not readable | `CONFIG: … not readable` |
+| `CCE_CALENDAR_ZONE` not an IANA time-zone name | `CONFIG: CCE_CALENDAR_ZONE='…' is not an IANA time-zone name` |
 
 `install.sh` also stops before phase 1 if `k8s/base` or `k8s/overlays/<OVERLAY_TEMPLATE>` is missing from the
 repository, if `data-pipeline/schema` is missing while `DATA_PIPELINE_REF` is empty (with a ref set, phase 4 fetches
@@ -449,6 +450,33 @@ clinical findings, and forwards them to the collector.
   new protocol version, change `version` in the file (or point `PROTOCOL_FILE` at the new one) and re-run.
 - **If it is refused:** the seed step stops with an error and prints the service's answer. It does not say
   "Seed complete.". Fix the file and re-run.
+
+## Calendar time zone (matcher)
+
+### `CCE_CALENDAR_ZONE`
+- **Meaning:** the time zone in which the matcher counts days for a "calendar day" visit (a `calendar-day` step
+  group). An event on a later day, in this zone, starts a new visit. Only the matcher reads it.
+- **Default:** `UTC`. An empty value, or a config without the key, also means `UTC`. That is how every environment
+  counted days before this key existed.
+- **Allowed:** an IANA time-zone name, as listed by `timedatectl list-timezones`. Case matters. For example:
+  - Kenya: `Africa/Nairobi`
+  - Rwanda: `Africa/Kigali`
+- **Example:** Kenya is UTC+3. A check-in at 01:30 Kenya time on 5 March is 22:30 UTC on 4 March. With `UTC` it joins
+  the visit of 4 March. With `Africa/Nairobi` it starts the visit of 5 March.
+- **Read by:** `install.sh` (checks it before anything is installed, and prints it in the summary) and
+  [apply-calendar-zone.sh](lib-install.md#apply-calendar-zonesh) (phase 4). That script writes the line
+  `- CCE_CALENDAR_ZONE=<zone>` into the overlay's `cce-config`. The matcher gets it as the environment variable
+  `CCE_CALENDAR_ZONE` (its setting `cce.step-groups.calendar-zone`).
+- **Check:** a name that is not a time zone (for example `Africa/Nairobbi`, `africa/nairobi`, `EAT` or `+03:00`) stops
+  install.sh with `CONFIG: CCE_CALENDAR_ZONE='…' is not an IANA time-zone name`. Without this check, the matcher
+  would fail at start-up.
+- **Change later:** edit the config and re-run install.sh. The matcher restarts with the new zone. An older overlay
+  gets the line added on that run. Visits counted before the change stay as they are.
+- **Gotchas:**
+  - It changes how visits are counted. Agree the zone with the protocol owner, and set it before real traffic starts.
+  - The config file decides. Removing the key and re-running install.sh sets the overlay back to `UTC`.
+  - Check what the matcher uses:
+    `sudo k3s kubectl -n cce-<env> exec deploy/cce-matcher-service -- printenv CCE_CALENDAR_ZONE`.
 
 ## Automation
 

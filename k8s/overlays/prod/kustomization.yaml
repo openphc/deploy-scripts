@@ -66,6 +66,10 @@ configMapGenerator:
       # Resends the last tier's email daily once escalation reaches it — required, no default,
       # wired exactly like the kill switch above. Set in Infisical.
       - CCE_OPSALERT_REPEAT_INTERVAL_MINUTES=${CCE_OPSALERT_REPEAT_INTERVAL_MINUTES}
+      # cce-matcher-service: the time zone in which a calendar-day step group counts its days
+      # (IANA name, e.g. Africa/Nairobi). One-click installer: set by CCE_CALENDAR_ZONE in the
+      # config (lib/apply-calendar-zone.sh rewrites this line on every install; default UTC).
+      - CCE_CALENDAR_ZONE=UTC
 
 secretGenerator:
   - name: cce-secrets

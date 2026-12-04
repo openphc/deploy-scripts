@@ -7,7 +7,7 @@
 CCE_CONFIG_KEYS=" ENVCODE OVERLAY_NAME OVERLAY_TEMPLATE INGRESS_HOST ACME_EMAIL IS_CLOUD_DEPLOYMENT SSH_ALLOWED_CIDR UFW_EXTRA_ALLOW
  K3S_CLUSTER_CIDR K3S_SERVICE_CIDR USE_LOCAL_INFISICAL LOCAL_INFISICAL_RUNTIME INFISICAL_CORE_VERSION INFISICAL_DOMAIN SEED_ENV_FILE CCE_INFISICAL_CREDS_DIR
  K3S_VERSION INFISICAL_CLI_VERSION CLICKHOUSE_VERSION POSTGRES_VERSION KAFKA_VERSION DEBEZIUM_VERSION
- ENABLE_PG_STAT_STATEMENTS LOG_CONNECTIONS LOG_RETENTION_DAYS EXPORTER_RUNTIME POSTGRES_EXPORTER_VERSION POSTGRES_EXPORTER_SHA256 KAFKA_EXPORTER_VERSION KAFKA_EXPORTER_SHA256 PORTAINER_ENABLED PORTAINER_VERSION PORTAINER_SHA256 KEYCLOAK_THEME_DIR EMITTER_ADAPTOR DATA_PIPELINE_REF DATA_PIPELINE_REPO IMAGE_REGISTRY IMAGE_TAG_DEFAULT PROTOCOL_FILE PROTOCOL_LOAD_URL ASSUME_YES SKIP_PREREQS "
+ ENABLE_PG_STAT_STATEMENTS LOG_CONNECTIONS LOG_RETENTION_DAYS EXPORTER_RUNTIME POSTGRES_EXPORTER_VERSION POSTGRES_EXPORTER_SHA256 KAFKA_EXPORTER_VERSION KAFKA_EXPORTER_SHA256 PORTAINER_ENABLED PORTAINER_VERSION PORTAINER_SHA256 KEYCLOAK_THEME_DIR EMITTER_ADAPTOR CCE_CALENDAR_ZONE DATA_PIPELINE_REF DATA_PIPELINE_REPO IMAGE_REGISTRY IMAGE_TAG_DEFAULT PROTOCOL_FILE PROTOCOL_LOAD_URL ASSUME_YES SKIP_PREREQS "
 
 cce_load_config() {
   local file="$1" line key val unknown=()
@@ -50,5 +50,24 @@ cce_validate_config() {
   if [ -n "${INGRESS_HOST:-}" ] && [ -z "${ACME_EMAIL:-}" ]; then echo "CONFIG: INGRESS_HOST is set (TLS) but ACME_EMAIL is empty" >&2; bad=1; fi
   if [ -n "${SEED_ENV_FILE:-}" ] && [ ! -r "$SEED_ENV_FILE" ]; then echo "CONFIG: SEED_ENV_FILE not readable: $SEED_ENV_FILE" >&2; bad=1; fi
   if [ -n "${PROTOCOL_FILE:-}" ] && [ ! -r "$PROTOCOL_FILE" ]; then echo "CONFIG: PROTOCOL_FILE not readable: $PROTOCOL_FILE" >&2; bad=1; fi
+  cce_check_calendar_zone "${CCE_CALENDAR_ZONE:-UTC}" || bad=1
   return $bad
+}
+
+# CCE_CALENDAR_ZONE: the time zone in which the matcher counts calendar days (cce.step-groups.calendar-zone). It must be a
+# time-zone name the matcher's Java ZoneId knows, or the matcher stops at start-up. `TZ=<name> date` is no test: it takes any
+# string and quietly falls back to UTC. So the name is looked up in this machine's time-zone database (package tzdata), the
+# same IANA names Java ships. Prints the problem and returns non-zero for a bad name. Used by cce_validate_config and
+# apply-calendar-zone.sh.
+cce_check_calendar_zone() {
+  local zone="$1" db="/usr/share/zoneinfo"
+  [ "$zone" = UTC ] && return 0
+  if [[ "$zone" =~ ^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)*$ ]] && [ "${zone%%/*}" != posix ] && [ "${zone%%/*}" != right ] \
+     && [ "$zone" != posixrules ] && [ "$zone" != Factory ] && [ -f "$db/$zone" ] && [ "$(head -c 4 "$db/$zone")" = TZif ]; then
+    return 0
+  fi
+  echo "CONFIG: CCE_CALENDAR_ZONE='$zone' is not an IANA time-zone name. Use a name such as Africa/Nairobi, Africa/Kigali or UTC" >&2
+  if [ -d "$db" ]; then echo "        (case matters; the list: timedatectl list-timezones)." >&2
+  else echo "        This machine has no time-zone database ($db) to check it against: install it (apt-get install tzdata)." >&2; fi
+  return 1
 }
