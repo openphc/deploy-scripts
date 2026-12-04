@@ -582,12 +582,12 @@ organisation only.
 | `INSIGHTS_PASSWORD` | /keycloak | secret | generated |
 | `GRAFANA_ADMIN_USER` | /grafana | default | `admin` |
 | `GRAFANA_ADMIN_PASSWORD` | /grafana | secret | generated |
-| `OPENHIM_CORE_HOST` | /openhim-emitter-adaptor | blank | |
-| `OPENHIM_CORE_API_PORT` | /openhim-emitter-adaptor | default | `8080` (must not be empty: the emitter crash-loops on an empty int) |
-| `OPENHIM_CORE_SCHEME` | /openhim-emitter-adaptor | default | `https` |
-| `OPENHIM_CORE_AUTH_TYPE` | /openhim-emitter-adaptor | default | `basic` |
-| `OPENHIM_USERNAME`, `OPENHIM_PASSWORD` | /openhim-emitter-adaptor | blank | |
-| `FACILITY_FILTER_IDS` | /openhim-emitter-adaptor | blank | |
+| `FACILITY_FILTER_IDS` | /emitter-adaptor | blank | |
+| `OPENHIM_CORE_HOST` | /emitter-adaptor | blank | OpenHIM emitter only (`EMITTER_ADAPTOR=openhim`) |
+| `OPENHIM_CORE_API_PORT` | /emitter-adaptor | default | `8080` (must not be empty: the emitter crash-loops on an empty int). OpenHIM emitter only |
+| `OPENHIM_CORE_SCHEME` | /emitter-adaptor | default | `https`. OpenHIM emitter only |
+| `OPENHIM_CORE_AUTH_TYPE` | /emitter-adaptor | default | `basic`. OpenHIM emitter only |
+| `OPENHIM_USERNAME`, `OPENHIM_PASSWORD` | /emitter-adaptor | blank | OpenHIM emitter only |
 | `CCE_COLLECTOR_AUTH_TOKEN` | /platform | secret | generated |
 | `INGRESS_HOST`, `ACME_EMAIL`, `GATEWAY_ALLOWED_ORIGINS` | /platform | blank | |
 | `CACHE_TTL_ANALYTICS`, `CACHE_TTL_LOOKUPS`, `CACHE_TTL_METRICS` | /platform | default | `30` |
@@ -602,6 +602,12 @@ organisation only.
 | `CCE_INTELLIGENCE_SMTP_HOST`, `_USERNAME`, `_PASSWORD` | /platform | blank | **required in seed** |
 | `CCE_INTELLIGENCE_ALERT_EMAIL_TIER1..3`, `CCE_INTELLIGENCE_ALERT_NAME_TIER1..3` | /platform | blank | **required in seed** |
 | `VM_HOST_IP`, `VM_HOST_CIDR` | /platform | detected | host IP, `<host IP>/32` |
+
+The emitter adaptor's settings are in `/emitter-adaptor`, whichever emitter is deployed. The `OPENHIM_*` keys are seeded
+only for the OpenHIM emitter; with another one (e.g. `tiberbu`) they are not created, and the pre-flight check does not ask
+for them. Environments installed before 2026-12 kept these keys in `/openhim-emitter-adaptor`, for every emitter: the
+next `install.sh` run moves them to `/emitter-adaptor` and deletes the old folder. With an emitter other than OpenHIM it
+also removes the `OPENHIM_*` keys that still hold the default above. A value someone changed is kept, and the run says so.
 
 Other scripts add keys outside this table:
 

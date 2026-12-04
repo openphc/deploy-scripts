@@ -273,7 +273,7 @@ was installed with an overlay name other than `<env>`; it is used to name the em
 | ClickHouse | `http://localhost:8123`, database `cce_analytics` | Infisical `/clickhouse` |
 | ClickHouse `default` user | `clickhouse-client` on the host | no password; loopback only |
 | Emitter inbound (give to the source system) | `<CCE_PUBLIC_URL>/v1/<emitter deployment>/inbound`, HTTP Basic | Infisical `/keycloak` |
-| Service-to-service secrets | used by the services: gateway Basic-auth client secret, collector token, SMTP, OpenHIM | Infisical `/keycloak`, `/platform`, `/openhim-emitter-adaptor` |
+| Service-to-service secrets | used by the services: gateway Basic-auth client secret, collector token, SMTP, OpenHIM | Infisical `/keycloak`, `/platform`, `/emitter-adaptor` |
 
 Kafka and Kafka Connect have no login. Connect listens on `127.0.0.1` only; Kafka's 9092 must stay closed to the outside
 (UFW, or the cloud security group).

@@ -93,13 +93,9 @@ SPEC=(
   "INSIGHTS_PASSWORD:/keycloak:secret"
   "GRAFANA_ADMIN_USER:/grafana:default:admin"
   "GRAFANA_ADMIN_PASSWORD:/grafana:secret"
-  "OPENHIM_CORE_HOST:/openhim-emitter-adaptor:blank"
-  "OPENHIM_CORE_API_PORT:/openhim-emitter-adaptor:default:8080"   # NOT blank: an empty-string env var cannot bind to the emitter's int property (crash-loop); 8080 = its own default
-  "OPENHIM_CORE_SCHEME:/openhim-emitter-adaptor:default:https"
-  "OPENHIM_CORE_AUTH_TYPE:/openhim-emitter-adaptor:default:basic"
-  "OPENHIM_USERNAME:/openhim-emitter-adaptor:blank"
-  "OPENHIM_PASSWORD:/openhim-emitter-adaptor:blank"
-  "FACILITY_FILTER_IDS:/openhim-emitter-adaptor:blank"
+  # The emitter adaptor's settings live in /emitter-adaptor, whichever emitter EMITTER_ADAPTOR deploys. The OpenHIM ones are
+  # added below only for the OpenHIM emitter.
+  "FACILITY_FILTER_IDS:/emitter-adaptor:blank"
   "CCE_COLLECTOR_AUTH_TOKEN:/platform:secret"
   "INGRESS_HOST:/platform:blank"
   "ACME_EMAIL:/platform:blank"
@@ -136,6 +132,34 @@ SPEC=(
   "VM_HOST_IP:/platform:detected"
   "VM_HOST_CIDR:/platform:detected"
 )
+# Read only by the OpenHIM emitter (k8s/emitters/openhim): seeded only when it is the one deployed. Other emitters (tiberbu, ...)
+# do not get them; overlay-vars-check.sh then treats them as optional.
+OPENHIM_SPEC=(
+  "OPENHIM_CORE_HOST:/emitter-adaptor:blank"
+  "OPENHIM_CORE_API_PORT:/emitter-adaptor:default:8080"   # NOT blank: an empty-string env var cannot bind to the emitter's int property (crash-loop); 8080 = its own default
+  "OPENHIM_CORE_SCHEME:/emitter-adaptor:default:https"
+  "OPENHIM_CORE_AUTH_TYPE:/emitter-adaptor:default:basic"
+  "OPENHIM_USERNAME:/emitter-adaptor:blank"
+  "OPENHIM_PASSWORD:/emitter-adaptor:blank"
+)
+[ "${EMITTER_ADAPTOR:-openhim}" = openhim ] && SPEC+=("${OPENHIM_SPEC[@]}")
+
+# Until 2026-12 the emitter's settings were seeded into /openhim-emitter-adaptor, for every emitter. Move them to
+# /emitter-adaptor (each key once: `infisical run --recursive` would otherwise inject it twice), then, for an emitter other
+# than OpenHIM, drop the OpenHIM keys that still hold the default this script gave them. A value someone set is kept.
+infisical_move_folder /openhim-emitter-adaptor /emitter-adaptor "$PROJECT_ID" "$INFISICAL_ENV_SLUG"
+if [ "${EMITTER_ADAPTOR:-openhim}" != openhim ]; then
+  for entry in "${OPENHIM_SPEC[@]}"; do
+    IFS=':' read -r key folder kind extra <<< "$entry"
+    current=$(infisical_get "$folder" "$key" "$PROJECT_ID" "$INFISICAL_ENV_SLUG")
+    [ -n "$current" ] || continue
+    if [ "$kind" = default ] && [ "$current" = "$extra" ]; then
+      infisical_delete "$folder" "$key" "$PROJECT_ID" "$INFISICAL_ENV_SLUG" && echo "  removed $folder $key (OpenHIM default; emitter is ${EMITTER_ADAPTOR})"
+    else
+      echo "  note: $folder $key is set but unused — the emitter is ${EMITTER_ADAPTOR}, not openhim (left as is)"
+    fi
+  done
+fi
 
 # --- 3) (removed) VM_HOST_IP resolution -------------------------------------------------------
 # The host IP is no longer seeded, so there is nothing to resolve here and no way for seeding to fail

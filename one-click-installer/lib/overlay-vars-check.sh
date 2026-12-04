@@ -17,6 +17,10 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; REPO="$(cd "$HERE/../.." &
 OVERLAY="$REPO/k8s/overlays/${OVERLAY_NAME:-$ENVCODE}/kustomization.yaml"
 [ -r "$OVERLAY" ] || { echo "no overlay at $OVERLAY"; exit 2; }
 OPTIONAL=" OPENHIM_CORE_HOST OPENHIM_USERNAME OPENHIM_PASSWORD FACILITY_FILTER_IDS INGRESS_HOST ACME_EMAIL GATEWAY_ALLOWED_ORIGINS BASIC_AUTH_CLIENT_ID CCE_OPSALERT_TIER1_CC CCE_OPSALERT_TIER2_CC CCE_OPSALERT_TIER3_CC "
+# The template overlay lists the OpenHIM emitter's settings in cce-config/cce-secrets for every environment, but only that
+# emitter reads them. With another emitter (tiberbu, ...) infisical-seed.sh does not seed them, so none is required.
+grep -qE '^[[:space:]]*-[[:space:]]*\.\./\.\./emitters/openhim/?[[:space:]]*$' "$OVERLAY" \
+  || OPTIONAL+="OPENHIM_CORE_API_PORT OPENHIM_CORE_SCHEME OPENHIM_CORE_AUTH_TYPE "
 missing=(); notes=()
 for v in $(grep -o '\${[A-Z_0-9]*}' "$OVERLAY" | tr -d '${}' | sort -u); do
   if [ -z "${!v:-}" ]; then
