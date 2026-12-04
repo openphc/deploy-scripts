@@ -450,6 +450,46 @@ clinical findings, and forwards them to the collector.
 - **If it is refused:** the seed step stops with an error and prints the service's answer. It does not say
   "Seed complete.". Fix the file and re-run.
 
+## Calendar time zone (matcher)
+
+Not a key of this config file. It is one line in each environment's overlay, changed by hand.
+
+### `CCE_CALENDAR_ZONE` (overlay `cce-config`)
+- **Meaning:** the time zone in which the matcher counts days for a "calendar day" visit (a `calendar-day` step
+  group). An event on a later day, in this zone, starts a new visit. Only the matcher reads it.
+- **Default:** `UTC`. An overlay without the line also means `UTC`. That is how every environment counted days
+  before this setting existed.
+- **Allowed:** an IANA time-zone name, as listed by `timedatectl list-timezones`. Case matters. For example:
+  - Kenya: `Africa/Nairobi`
+  - Rwanda: `Africa/Kigali`
+- **Example:** Kenya is UTC+3. A check-in at 01:30 Kenya time on 5 March is 22:30 UTC on 4 March. With `UTC` it joins
+  the visit of 4 March. With `Africa/Nairobi` it starts the visit of 5 March.
+- **Where:** `k8s/overlays/<env>/kustomization.yaml`, in the `cce-config` literals:
+  ```yaml
+  configMapGenerator:
+    - name: cce-config
+      literals:
+        # ...
+        - CCE_CALENDAR_ZONE=Africa/Nairobi
+  ```
+  A new overlay is copied from the template and has the line, set to `UTC`. An overlay made before this setting
+  existed does not: add the line under the other `cce-config` literals. The matcher gets it as the environment
+  variable `CCE_CALENDAR_ZONE` (its setting `cce.step-groups.calendar-zone`).
+- **Apply a change:**
+  ```bash
+  sudo bash one-click-installer/lib/redeploy.sh cce-<env> cce-matcher-service    # refresh cce-config, restart the matcher
+  sudo k3s kubectl -n cce-<env> exec deploy/cce-matcher-service -- printenv CCE_CALENDAR_ZONE   # check: the new zone
+  ```
+  The first time after upgrading to a branch with this setting, re-run install.sh instead: it also applies the
+  matcher's new environment variable. A later install.sh run keeps the line, because it does not regenerate an
+  existing overlay.
+- **Gotchas:**
+  - It changes how visits are counted. Agree the zone with the protocol owner, and set it before real traffic starts.
+  - Nothing checks the name before it is deployed. A wrong name (for example `Africa/Nairobbi`, `africa/nairobi`,
+    `EAT` or `+03:00`) stops the matcher at start-up: `kubectl rollout status` does not finish and the pod log shows
+    a time-zone error. Fix the line and run `redeploy.sh` again.
+  - Visits counted before a change stay as they are.
+
 ## Automation
 
 ### `ASSUME_YES` (Advanced section of example.env)
