@@ -254,8 +254,12 @@ The matcher counts days for a "calendar day" visit in the time zone `CCE_CALENDA
 Rwanda is UTC+2, so on UTC a check-in at 01:00 Kigali time joins the previous day's visit. Rwanda uses
 `Africa/Kigali`.
 
-It is one line, set by hand, in the overlay's `cce-config`. The installer does not set it. Details:
+It is one line in the overlay's `cce-config`. Details:
 [config.md](../../one-click-installer/docs/config.md#calendar-time-zone-matcher).
+
+- **A new overlay** is copied from the `prod` template, which has `- CCE_CALENDAR_ZONE=Africa/Kigali`. Nothing to do.
+- **An overlay made before this change** (today's `rw-uat` on .21 and `rw-prod` on .20) does not have the line. The
+  installer never regenerates an existing overlay, so add it by hand:
 
 1. In `k8s/overlays/<OVERLAY_NAME>/kustomization.yaml` (`rw-uat` on .21, `rw-prod` on .20), under
    `configMapGenerator` → `name: cce-config` → `literals:`, add this line, indented like the lines around it:
