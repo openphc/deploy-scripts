@@ -71,7 +71,7 @@ Every key is documented in [`config/example.env`](config/example.env). The essen
 | `DATA_PIPELINE_REF` | `cce-data-pipeline` branch/tag/commit to deploy (schema, CDC, connector, dashboards); fetched on every run; empty = use a `data-pipeline/` kept in the repository |
 | `EMITTER_ADAPTOR` | the source system's emitter adaptor: `openhim` (default) or `tiberbu`; it receives events at `/v1/<name>-emitter-adaptor/inbound` with HTTP Basic credentials generated into Infisical |
 | `KEYCLOAK_THEME_DIR` | login page theme; default = unbranded `keycloak-themes/cce-insights-theme/dev`; point at a branded copy to brand it |
-| `SEED_ENV_FILE` | initial values; **must** contain the intelligence-service alert recipients + SMTP login (see `example.env`) |
+| `SEED_ENV_FILE` | initial values. With an intelligence build that has ops alerts (`demo-rw`), it **must** contain the alert recipients + SMTP login (see `example.env`); the default `demo` build needs neither |
 
 The config holds **no secrets**. `config/*.env` is gitignored (only `example.env` is tracked). Credentials needed at runtime
 (`INFISICAL_ADMIN_EMAIL/PASSWORD` for a remote Infisical, `PROTOCOL_AUTH`) are passed as environment variables.
@@ -101,8 +101,9 @@ in phase 6 can be fixed and the same command re-run.
   `sudo bash one-click-installer/lib/redeploy.sh cce-<envcode>`.
 * Load this implementation's clinical protocol, if not done at install (`PROTOCOL_FILE`, endpoint
   `/v1/protocol/protocol-definitions`).
-* Ops-alert e-mails start **off**. Once the environment is live and the recipients are right, set
-  `CCE_OPSALERT_NOTIFICATIONS_ENABLED=true` in Infisical and redeploy `cce-intelligence-service`.
+* Only with an intelligence build that has ops alerts (`demo-rw`): ops-alert e-mails start **off**. Once the environment
+  is live and the recipients are right, set `CCE_OPSALERT_NOTIFICATIONS_ENABLED=true` in Infisical and redeploy
+  `cce-intelligence-service`. The default `demo` build has no e-mail, so this setting does nothing there.
 * From **outside** the network: `nmap -Pn <public-ip>` — only 22/80/443 should be open.
 * Back up the Infisical files listed under [Credentials](#credentials) **off the machine**.
 

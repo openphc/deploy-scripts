@@ -68,6 +68,9 @@ spec:
               value: "true"
             - name: SPRING_FLYWAY_BASELINE_VERSION
               value: "0"
+            # Ops-alert e-mail (SMTP, tier recipients, CCE_OPSALERT_*): read only by an intelligence build that has
+            # ops alerts, the demo-rw line (Rwanda). The demo build (this repo's default image) has no e-mail and ignores
+            # every one of them, so for it they may stay blank. "Required" below means: required by a demo-rw build.
             # SMTP — timeouts are load-bearing, not just tidy: a hung SMTP call would otherwise
             # hold the row lock (and DB connection) that makes concurrent replicas safe open
             # indefinitely (that repo's docs/flow-diagrams.md).
@@ -103,7 +106,7 @@ spec:
               value: "5000"
             # Tier recipients — named by tier position, not by whoever currently holds it, so a
             # future name/role change is a Secret value change here, never a rebuild (that
-            # repo's docs/api-reference.md). Required, no default — the service fails to start
+            # repo's docs/api-reference.md). Required by a demo-rw build, no default — it fails to start
             # with a clear error naming whichever is missing. Each accepts one address or a
             # comma-separated list.
             - name: ALERT_EMAIL_TIER1

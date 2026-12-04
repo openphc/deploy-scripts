@@ -109,8 +109,9 @@ SPEC=(
   "IMAGE_PULL_POLICY:/platform:default:Always"
   # 2.0 intelligence-service ops alerts (ingestion-gap escalation e-mails). Thresholds = the service's own .env.example;
   # repeat = its app default. Notifications start OFF: a fresh env has no traffic yet, so tier 1 would fire after 4h — turn
-  # on once the env is live. Recipients + SMTP are REQUIRED by the service and country-specific: supply them in SEED_ENV_FILE
-  # (overlay-vars-check names any that are missing). The tier Cc's are genuinely optional.
+  # on once the env is live. Recipients + SMTP are country-specific and left blank: only an intelligence build with ops alerts
+  # (demo-rw) reads them, and it will not start without them, so supply them in SEED_ENV_FILE for such a build. The default
+  # demo build has no e-mail and ignores them (overlay-vars-check notes them, it does not fail). The tier Cc's are optional.
   "CCE_OPSALERT_NOTIFICATIONS_ENABLED:/platform:default:false"
   "CCE_OPSALERT_REPEAT_INTERVAL_MINUTES:/platform:default:1440"
   "CCE_OPSALERT_TIER1_THRESHOLD_MINUTES:/platform:default:240"
