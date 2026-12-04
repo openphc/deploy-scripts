@@ -80,7 +80,7 @@ print("\n-- Service-to-service secrets (used by the services themselves; you rar
 for k, label in [("BASIC_AUTH_CLIENT_SECRET", f"gateway Basic-auth client '{val('BASIC_AUTH_CLIENT_ID')}' (/keycloak)"),
                  ("CCE_COLLECTOR_AUTH_TOKEN", "emitter -> collector token (/platform)"),
                  ("CCE_INTELLIGENCE_SMTP_PASSWORD", f"SMTP login '{val('CCE_INTELLIGENCE_SMTP_USERNAME')}' at {val('CCE_INTELLIGENCE_SMTP_HOST')} (/platform)"),
-                 ("OPENHIM_PASSWORD", f"OpenHIM login '{val('OPENHIM_USERNAME')}' (/openhim-emitter-adaptor)")]:
+                 ("OPENHIM_PASSWORD", f"OpenHIM login '{val('OPENHIM_USERNAME')}' (/emitter-adaptor)")]:
     print(f"   {k:<32} {pw(k):<20} {label}")
 print("   Kafka (9092) and Kafka Connect (127.0.0.1:8083) have no login; keep 9092 closed to the outside (UFW, or the cloud security group).")
 

@@ -240,7 +240,8 @@ The seed path is required. Give an empty file if you have nothing to seed.
 `INFISICAL_CLIENT_SECRET`, injected by `infisical-run.sh`). The `.meta` file.
 
 **Changes.** Infisical secrets in project `cce-<env>`, environment `prod`, in folders `/postgres`, `/clickhouse`,
-`/kafka-connect`, `/keycloak`, `/grafana`, `/openhim-emitter-adaptor`, `/platform` (created if missing). The full key
+`/kafka-connect`, `/keycloak`, `/grafana`, `/emitter-adaptor`, `/platform` (created if missing). An
+`/openhim-emitter-adaptor` folder left by an older install is moved into `/emitter-adaptor` and deleted. The full key
 table and the rules per kind are in [config.md → The seed file](config.md#the-seed-file).
 
 **Safe to re-run?** Yes. Generated secrets are never rotated, and a `default` key that already has a value in

@@ -47,7 +47,7 @@ TOKEN="$(infisical login --method=universal-auth \
 [ -n "$TOKEN" ] || { echo "ERROR: Infisical Universal-Auth login failed for env=$ENVNAME"; exit 1; }
 
 # Secrets are organised into per-component folders (postgres, clickhouse, kafka-connect, keycloak,
-# grafana, openhim-emitter-adaptor, cce-collector-service, platform). --recursive flattens every
+# grafana, emitter-adaptor, cce-collector-service, platform). --recursive flattens every
 # folder under / into the env so callers see all keys regardless of folder.
 # NOTE: `infisical run --recursive` works on this CLI (0.43.x); `infisical export --recursive` does
 # NOT (returns nothing) — for a break-glass dotenv export, loop per-folder instead (see DR docs).

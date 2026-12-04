@@ -12,6 +12,8 @@
 #   infisical_get       <path> <key> <projectId> <envSlug>    -> prints value, or empty if unset
 #   infisical_set       <path> <key> <projectId> <envSlug> <value>
 #   infisical_get_or_generate <path> <key> <projectId> <envSlug> [generator_cmd...] -> prints value
+#   infisical_delete    <path> <key> <projectId> <envSlug>
+#   infisical_move_folder <fromPath> <toPath> <projectId> <envSlug> -> moves every key, then removes the empty folder
 #
 # Requires INFISICAL_CLIENT_ID / INFISICAL_CLIENT_SECRET in the environment (as injected by
 # one-click-installer/lib/infisical-run.sh) and INFISICAL_DOMAIN (defaults to http://localhost:8080).
@@ -96,4 +98,60 @@ infisical_get_or_generate() {
   fi
   infisical_set "$path" "$key" "$project_id" "$env_slug" "$value"
   printf '%s' "$value"
+}
+
+infisical_delete() {
+  local path="$1" key="$2" project_id="$3" env_slug="$4"
+  : "${INFISICAL_TOKEN:?call infisical_login first}"
+  INFISICAL_TOKEN="$INFISICAL_TOKEN" infisical secrets delete "$key" --path="$path" --type=shared \
+    --projectId="$project_id" --env="$env_slug" --domain="$INFISICAL_DOMAIN" >/dev/null 2>&1
+}
+
+# Move every secret of a top-level folder into another one, then delete the emptied folder. Used when a folder is
+# renamed (e.g. /openhim-emitter-adaptor -> /emitter-adaptor): `infisical run --recursive` flattens all folders, so a key
+# left in BOTH would reach the services twice with no defined winner. Per key:
+#   - not set in <toPath>: copied there, read back, and only then deleted from <fromPath>;
+#   - already set in <toPath>: that value wins (the seed writes there); the <fromPath> copy is deleted, with a warning
+#     naming the key (never the value) when the two differ.
+# A key that cannot be copied or verified stays in <fromPath> (warning), and so does the folder. No-op when <fromPath>
+# does not exist. Never prints a secret value.
+infisical_move_folder() {
+  local from="$1" to="$2" project_id="$3" env_slug="$4"
+  : "${INFISICAL_TOKEN:?call infisical_login first}"
+  local common=(--projectId="$project_id" --env="$env_slug" --domain="$INFISICAL_DOMAIN")
+  # Is <fromPath> there at all? (listing a missing folder is an error on some server versions, empty on others)
+  INFISICAL_TOKEN="$INFISICAL_TOKEN" infisical secrets folders get --path=/ "${common[@]}" 2>/dev/null \
+    | grep -qE "(^|[^[:alnum:]_-])${from#/}([^[:alnum:]_-]|$)" || return 0
+  local keys
+  keys=$(INFISICAL_TOKEN="$INFISICAL_TOKEN" infisical secrets --path="$from" "${common[@]}" -o json 2>/dev/null \
+    | python3 -c 'import json,sys
+try: d=json.load(sys.stdin)
+except Exception: sys.exit(0)
+for s in d if isinstance(d,list) else []:
+    k=s.get("secretKey") or s.get("key")
+    if k: print(k)') || keys=""
+  local key old new moved=0 kept=0 failed=0
+  for key in $keys; do
+    old=$(infisical_get "$from" "$key" "$project_id" "$env_slug")
+    new=$(infisical_get "$to" "$key" "$project_id" "$env_slug")
+    if [ -z "$new" ]; then
+      if [ -n "$old" ]; then
+        infisical_set "$to" "$key" "$project_id" "$env_slug" "$old" || true
+        if [ "$(infisical_get "$to" "$key" "$project_id" "$env_slug")" != "$old" ]; then
+          echo "  WARNING: could not copy $key to $to — left in $from" >&2; failed=$((failed+1)); continue
+        fi
+      fi
+      moved=$((moved+1))
+    else
+      [ "$new" = "$old" ] || echo "  WARNING: $key is set in both $from and $to with different values — keeping $to's" >&2
+      kept=$((kept+1))
+    fi
+    infisical_delete "$from" "$key" "$project_id" "$env_slug" \
+      || { echo "  WARNING: could not delete $key from $from" >&2; failed=$((failed+1)); }
+  done
+  if [ "$failed" -eq 0 ]; then
+    INFISICAL_TOKEN="$INFISICAL_TOKEN" infisical secrets folders delete --name="${from#/}" --path=/ "${common[@]}" >/dev/null 2>&1 \
+      || echo "  WARNING: $from is empty but could not be deleted" >&2
+  fi
+  echo "  folder $from -> $to: $moved moved, $kept already in $to, $failed left behind"
 }
