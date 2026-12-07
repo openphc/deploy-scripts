@@ -100,11 +100,21 @@ Each key below has a **Change later** line. The answers are:
   the Traefik ACME config, keeps the TLS ingress, and adds a `hostAliases` entry to `gateway-service`; when empty, it
   rewrites the ingress to plain HTTP with [plain-http-ingress.py](lib-install.md#plain-http-ingresspy).
 - **Change later:** re-run install.sh.
+- **Insights sign-in needs HTTPS.** The Insights UI signs in with keycloak-js (Authorization Code + PKCE), which needs
+  the browser's Web Crypto API. Browsers provide it only on HTTPS or `http://localhost`. On plain `http://<IP>` the login
+  fails with "Web Crypto API is not available": the UI then renders without a token and every `/v1/insights` call
+  returns 401. So any environment people use in a browser needs `INGRESS_HOST`. Without DNS of your own,
+  `<ip-with-dashes>.sslip.io` (for example `13-235-174-187.sslip.io`) resolves to the IP and gets a Let's Encrypt
+  certificate. Ports 80 and 443 must be reachable from the internet for the certificate.
 - **Without a name (plain HTTP):** the token issuer is `http://<this host's IP>/auth/realms/cce` (`CCE_PUBLIC_URL`,
-  derived at deploy time by [host-ip.sh](lib-infisical.md#host-ipsh)). The gateway accepts only tokens with that issuer,
-  so server-to-server calls (the emitter's inbound Basic auth) work as they are, but people must open the Insights UI
-  at that same address. On a cloud VM, where users reach a public IP instead, set `CCE_PUBLIC_URL=http://<public IP>`
-  in Infisical `/platform`, or use a DNS name. Keycloak decides a token's issuer from the address used to reach it.
+  derived at deploy time by [host-ip.sh](lib-infisical.md#host-ipsh)). The gateway accepts only tokens with that issuer.
+  Server-to-server calls (the emitter's inbound Basic auth), Grafana and the APIs work; Insights sign-in does not (see
+  above). On a cloud VM, where users reach a public IP instead of the host's
+  private one, set `CCE_PUBLIC_URL=http://<public IP>` in Infisical `/platform`. Keycloak decides a token's issuer from
+  the address used to reach it.
+- **Changing to a name later:** set `INGRESS_HOST` and `ACME_EMAIL` in the config and re-run install.sh. If you had set
+  `CCE_PUBLIC_URL` in Infisical `/platform`, change it to `https://<INGRESS_HOST>` (or delete it): a set value wins over
+  the one derived from `INGRESS_HOST`.
 - **Gotcha:** going back from a name to empty does not clear it. `install.sh` only appends a non-empty value to the
   seed, and the seed never deletes keys. Delete `INGRESS_HOST` (and `ACME_EMAIL`) from Infisical `/platform` by hand,
   then re-run.
@@ -153,7 +163,7 @@ Each key below has a **Change later** line. The answers are:
   site's own network.
 - **Default:** unset = `10.42.0.0/16` and `10.43.0.0/16` (k3s defaults).
 - **Read by:** [prereqs.sh](lib-install.md#prereqssh) (passes `--cluster-cidr`, `--service-cidr` and `--cluster-dns`
-  = the 10th address of the service range to the k3s installer), setup-prod-infra.sh through
+  = the 10th address of the service range to the k3s installer), setup-postgres-kafka.sh through
   [01](native.md#01-install-postgres-kafkash) (`pg_hba.conf` lines), [ufw-baseline.sh](lib-install.md#ufw-baselinesh)
   (allowed sources) and [portainer.sh](lib-install.md#portainersh) (`IPAddressAllow` in the `cce-portainer` unit).
 - **Change later:** first install only, for k3s. An existing cluster keeps its networks; prereqs prints a note when they
@@ -268,17 +278,16 @@ Each key below has a **Change later** line. The answers are:
 
 ### `POSTGRES_VERSION`
 - **Default:** `16`.
-- **Read by:** `k8s/infrastructure/setup-prod-infra.sh` (through [01](native.md#01-install-postgres-kafkash)) and
+- **Read by:** `one-click-installer/lib/native/setup-postgres-kafka.sh` (through [01](native.md#01-install-postgres-kafkash)) and
   [infisical-native.sh](lib-infisical.md#infisical-nativesh).
 - **Change later:** do not change it on an existing machine. PostgreSQL is installed only when `psql` is absent, and
-  setup-prod-infra.sh edits `/etc/postgresql/<version>/main/…`, which would not exist for a new value.
+  setup-postgres-kafka.sh edits `/etc/postgresql/<version>/main/…`, which would not exist for a new value.
 
 ### `KAFKA_VERSION`
 - **Meaning:** Kafka and Kafka Connect version (they share `/opt/kafka`).
 - **Default:** `3.9.2` (fixes CVE-2025-27817 / -27818 in Connect), also when the key is missing: load-config.sh exports
-  it. (setup-prod-infra.sh's own default stays `3.7.0` for callers outside the installer; the installer always passes
-  the value.)
-- **Read by:** setup-prod-infra.sh (through [01](native.md#01-install-postgres-kafkash)), [prereqs.sh](lib-install.md#prereqssh).
+  it. (setup-postgres-kafka.sh has the same default; the installer always passes the value.)
+- **Read by:** setup-postgres-kafka.sh (through [01](native.md#01-install-postgres-kafkash)), [prereqs.sh](lib-install.md#prereqssh).
 - **Change later:** re-run install.sh. A **newer** value upgrades Kafka in place: the old install is moved to
   `/opt/kafka-<old>` as a rollback copy, `config/`, `.cluster-id` and `connect-plugins/` are carried over, and the
   data directory `/var/lib/kafka/data` is not touched. Kafka and Connect are down for about a minute. An **older** value
@@ -362,13 +371,15 @@ Keys in `example.env`: `IMAGE_CCE_COLLECTOR_SERVICE`, `IMAGE_CCE_PROTOCOL_SERVIC
   the image names in the overlay's `images:` block, whatever the registry, so `IMAGE_REGISTRY` mirrors work.
   [image-changed.sh](lib-day2.md#image-changedsh) can only check ghcr.io; a mirrored deployment named explicitly is
   reported as "not checked".
-- The template overlay's own tags are mutable (`latest`, and for the insights images `demo-rw-latest`, a build of the
-  first implementation). apply-image-pins.sh prints a `NOTE` while any image still uses a `demo-rw` tag. Pin every
-  service for a real deployment.
-- **Insights builds.** `example.env` sets `IMAGE_CCE_INSIGHTS_SERVICE` and `IMAGE_CCE_INSIGHTS_UI` to `demo-dev-latest`:
+- The template overlay pins collector, protocol, matcher, step-sla, intelligence and the two insights images to exact
+  CCE 2.0 builds. Their mutable tags (`latest`, `demo-dev-latest`) now carry the Spring Boot 4 builds made for
+  `release-2.1.0`. Gateway and the openhim emitter keep their branch's `latest`. The repository README's "Images" table
+  lists each tag and its source branch. apply-image-pins.sh prints a `NOTE` while any image uses a `demo-rw` tag (the
+  Rwanda build).
+- **Insights builds.** The template deploys `demo-dev-v4` (service) and `demo-dev-v7` (UI):
   the unbranded `demo-dev` branch build, with step groups. It reads ClickHouse's `step_group_instances`, which
-  cce-data-pipeline `demo-v2` creates, and needs Matcher migration V8. For a
-  real deployment pin `demo-dev-v<N>` or a digest. Other lines: `demo-rw-*` (Rwanda), `demo-tiberbu-*`, `latest`/`v<N>`
+  cce-data-pipeline `demo-v2` creates, and needs Matcher migration V8. Do not use
+  `demo-dev-latest` here: it is now the Spring Boot 4 build. Other lines: `demo-rw-*` (Rwanda), `demo-tiberbu-*`, `latest`/`v<N>`
   (main).
 - **Upgrading an existing environment to the step-group pipeline** (a fresh install needs none of this): follow the
   steps at the top of `data-pipeline/schema/10-step-groups-upgrade.sql` — publication + connector (re-run install.sh),
@@ -381,8 +392,8 @@ Each implementation runs one emitter adaptor: the one for its source system. It 
 clinical findings, and forwards them to the collector.
 
 ### `EMITTER_ADAPTOR`
-- **Meaning:** which `<system>-cce-emitter-adaptor` to deploy. `openhim` is built into `k8s/base`; any other is a
-  directory `k8s/emitters/<name>/` (a kustomization plus `emitter.conf`). Available today: `openhim`, `tiberbu`.
+- **Meaning:** which `<system>-cce-emitter-adaptor` to deploy. Each is a directory `k8s/emitters/<name>/` (a
+  kustomization plus `emitter.conf`); `k8s/base` has none, and the overlay lists exactly one. Available today: `openhim`, `tiberbu`.
 - **Default:** `openhim`.
 - **Read by:** `install.sh` (validates it before anything is installed, and prints it in the summary),
   [apply-emitter.sh](lib-install.md#apply-emittersh) (rewrites the overlay), and
@@ -566,6 +577,8 @@ organisation only.
 | `BASIC_AUTH_CLIENT_SECRET` | /keycloak | secret | generated |
 | `EMITTER_INBOUND_USER` | /keycloak | default | `<EMITTER_ADAPTOR>-emitter-inbound` |
 | `EMITTER_INBOUND_PASSWORD` | /keycloak | secret | generated |
+| `INSIGHTS_USER` | /keycloak | default | `insights` (the default Insights sign-in user; `none` = do not create one) |
+| `INSIGHTS_PASSWORD` | /keycloak | secret | generated |
 | `GRAFANA_ADMIN_USER` | /grafana | default | `admin` |
 | `GRAFANA_ADMIN_PASSWORD` | /grafana | secret | generated |
 | `OPENHIM_CORE_HOST` | /openhim-emitter-adaptor | blank | |

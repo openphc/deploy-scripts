@@ -13,7 +13,7 @@ The step files are numbered by history, not by run order. `install-all.sh` runs 
 
 | # | Script | What |
 |---|---|---|
-| 1 | [01-install-postgres-kafka.sh](#01-install-postgres-kafkash) | PostgreSQL + Kafka (KRaft) |
+| 1 | [01-install-postgres-kafka.sh](#01-install-postgres-kafkash) → [setup-postgres-kafka.sh](../lib/native/setup-postgres-kafka.sh) | PostgreSQL + Kafka (KRaft) |
 | 2 | [02-install-clickhouse.sh](#02-install-clickhousesh) | ClickHouse |
 | 3 | [03-install-kafka-connect.sh](#03-install-kafka-connectsh) | Kafka Connect + Debezium plugin |
 | 3b | [07-monitoring-exporters.sh](#07-monitoring-exporterssh) | postgres_exporter, kafka_exporter |
@@ -26,7 +26,7 @@ The step files are numbered by history, not by run order. `install-all.sh` runs 
 (Step 5 in the script's output is only a message: the `ccedb` tables are created by the CCE services themselves when
 they first start. Step 6 waits for them.)
 
-**Re-running phase 6 restarts data services.** Every run restarts PostgreSQL (setup-prod-infra.sh), Kafka (01),
+**Re-running phase 6 restarts data services.** Every run restarts PostgreSQL (setup-postgres-kafka.sh), Kafka (01),
 ClickHouse (02), Kafka Connect (03) and the exporters (07). On a live environment, a re-run of install.sh means a short
 interruption. Plan it.
 
@@ -88,7 +88,7 @@ apply (Kafka version, Connect override policy, PostgreSQL `log_connections`, Cli
 [`lib/native/01-install-postgres-kafka.sh`](../lib/native/01-install-postgres-kafka.sh)
 
 **Purpose.** Installs PostgreSQL and Kafka (KRaft, no ZooKeeper) as systemd services by running
-[`k8s/infrastructure/setup-prod-infra.sh`](../../k8s/infrastructure/setup-prod-infra.sh), then adapts them for this
+[`setup-postgres-kafka.sh`](../lib/native/setup-postgres-kafka.sh) (in the same folder), then adapts them for this
 machine.
 
 **Called by / when to run.** Step 1 of [install-all.sh](#install-allsh).
@@ -98,11 +98,11 @@ machine.
 **Reads.** `POSTGRES_PASSWORD` (or `POSTGRES_PROD_PASSWORD`), `VM_HOST_IP` (required). `POSTGRES_USER` (default
 `admin`), `POSTGRES_DB` (default `ccedb`), `KAFKA_VERSION`, `POSTGRES_VERSION`, `K3S_CLUSTER_CIDR`,
 `K3S_SERVICE_CIDR`, `ENABLE_PG_STAT_STATEMENTS` (default true), `LOG_CONNECTIONS` (default true). All of these are
-passed to setup-prod-infra.sh with `env VAR=…` (never `sudo -E`).
+passed to setup-postgres-kafka.sh with `env VAR=…` (never `sudo -E`).
 
 **Changes.**
 
-By setup-prod-infra.sh:
+By setup-postgres-kafka.sh:
 - If `psql` is absent: adds the PGDG apt repository (keyring made readable, mode 644) and installs
   `postgresql-<version>`.
 - `postgresql.conf`: `listen_addresses = '*'`. `pg_hba.conf`: appends `host all all <cidr> md5` for the k3s pod and
@@ -480,7 +480,8 @@ realm, its login theme, the emitter's inbound Basic authentication, and optional
 **Reads.** `POSTGRES_PASSWORD`, `KEYCLOAK_ADMIN_PASSWORD` (required). `POSTGRES_USER`, `POSTGRES_DB`,
 `KEYCLOAK_ADMIN_USER` (`admin`), `KC_PF_PORT` (18080), `PROTOCOL_FILE`, `PROTOCOL_LOAD_URL`, `PROTOCOL_AUTH`,
 `KEYCLOAK_THEME_DIR` (message only), the `BASIC_AUTH_*` and `EMITTER_INBOUND_*` keys (passed to
-[keycloak-inbound-basic.sh](lib-install.md#keycloak-inbound-basicsh)). Files `k8s/seeds/api_permissions.sql` and
+[keycloak-inbound-basic.sh](lib-install.md#keycloak-inbound-basicsh)), `INSIGHTS_USER` / `INSIGHTS_PASSWORD` (passed to
+[keycloak-insights-user.sh](lib-install.md#keycloak-insights-usersh)). Files `k8s/seeds/api_permissions.sql` and
 `k8s/seeds/cce-realm.json`. The emitter is read from the overlay ([emitter-lib.sh](lib-install.md#emitter-libsh)).
 
 **Changes.**
@@ -492,7 +493,8 @@ realm, its login theme, the emitter's inbound Basic authentication, and optional
 2. Waits up to 10 minutes for the `keycloak` rollout. Port-forwards `svc/keycloak` to `localhost:18080` (log
    `/tmp/kc-pf-<env>.log`), gets an admin token, imports `cce-realm.json` if realm `cce` does not exist (the file sets
    `loginTheme: cce-insights-theme`), then sets the realm's `loginTheme` to `cce-insights-theme` again (this covers a
-   realm imported before the file had it, or with the old theme name `insights-ui-theme`), and runs [keycloak-inbound-basic.sh](lib-install.md#keycloak-inbound-basicsh).
+   realm imported before the file had it, or with the old theme name `insights-ui-theme`), and runs [keycloak-inbound-basic.sh](lib-install.md#keycloak-inbound-basicsh) and
+   [keycloak-insights-user.sh](lib-install.md#keycloak-insights-usersh) (the default Insights sign-in user).
 3. If `PROTOCOL_FILE` and `PROTOCOL_LOAD_URL` are both set: reads the PlanDefinition's `url` and `version`, lists the
    loaded protocols (`GET <PROTOCOL_LOAD_URL>?size=500`). If that `url|version` is already loaded, prints
    `already loaded (<status>) — not posted again`. Otherwise wraps the file as
@@ -500,12 +502,13 @@ realm, its login theme, the emitter's inbound Basic authentication, and optional
    code.
 
 **Safe to re-run?** Yes. The permissions SQL and the emitter row are idempotent. The realm is imported only once (an
-existing realm is not updated from the file). Keycloak inbound objects are created only if missing. The protocol is not
+existing realm is not updated from the file). Keycloak inbound objects and the Insights user are created only if missing. The protocol is not
 posted again when the same `url|version` is loaded. If the list cannot be read (for example the token lacks read
 rights), the script posts and the service rejects the duplicate.
 
 **Verify.** `realm import HTTP=201` on first run, `cce realm already exists — skipping` after. `login theme … HTTP=204`.
-Open `http(s)://<host>/insights/` — the login page shows the CCE theme. Protocol: `HTTP=2xx`.
+Open `https://<INGRESS_HOST>/insights/` — the login page shows the CCE theme; sign in with the Insights login from
+show-credentials.sh. Protocol: `HTTP=2xx`.
 
 **Notes.**
 - `✗ keycloak did not become ready` usually means an image pull is still running or the theme hostPath is wrong:
