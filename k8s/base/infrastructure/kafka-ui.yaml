@@ -28,6 +28,25 @@ spec:
                 configMapKeyRef:
                   name: cce-config
                   key: KAFKA_BOOTSTRAP_SERVERS
+            # Served under /kafka-ui by the ingress (k8s/base/ingress.yaml), like Grafana under /grafana. Without this the UI
+            # expects to be at / and https://<host>/kafka-ui answers 404.
+            - name: SERVER_SERVLET_CONTEXT_PATH
+              value: /kafka-ui
+            # kafka-ui has no login by default and the /kafka-ui ingress path has no auth middleware: without these, serving it
+            # under /kafka-ui would open it (read, produce, delete topics, reset offsets) to anyone who can reach the host.
+            # Never set SERVER_SERVLET_CONTEXT_PATH without them.
+            - name: AUTH_TYPE
+              value: LOGIN_FORM
+            - name: SPRING_SECURITY_USER_NAME
+              valueFrom:
+                secretKeyRef:
+                  name: cce-secrets
+                  key: KAFKA_UI_ADMIN_USER
+            - name: SPRING_SECURITY_USER_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: cce-secrets
+                  key: KAFKA_UI_ADMIN_PASSWORD
             # Cap the JVM heap under the container limit so kafka-ui (Java 17 / Spring Boot) doesn't
             # OOMKill (it was crash-looping at 512Mi — exit 137). Heap ~60% of 1Gi leaves room for non-heap.
             - name: JAVA_OPTS

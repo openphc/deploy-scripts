@@ -626,6 +626,8 @@ organisation only.
 | `INSIGHTS_PASSWORD` | /keycloak | secret | generated |
 | `GRAFANA_ADMIN_USER` | /grafana | default | `admin` |
 | `GRAFANA_ADMIN_PASSWORD` | /grafana | secret | generated |
+| `KAFKA_UI_ADMIN_USER` | /kafka-ui | default | `admin` (kafka-ui login form at `/kafka-ui/`) |
+| `KAFKA_UI_ADMIN_PASSWORD` | /kafka-ui | secret | generated |
 | `FACILITY_FILTER_IDS` | /emitter-adaptor | blank | |
 | `OPENHIM_CORE_HOST` | /emitter-adaptor | blank | OpenHIM emitter only (`EMITTER_ADAPTOR=openhim`) |
 | `OPENHIM_CORE_API_PORT` | /emitter-adaptor | default | `8080` (must not be empty: the emitter crash-loops on an empty int). OpenHIM emitter only |
