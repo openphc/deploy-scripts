@@ -93,6 +93,9 @@ SPEC=(
   "INSIGHTS_PASSWORD:/keycloak:secret"
   "GRAFANA_ADMIN_USER:/grafana:default:admin"
   "GRAFANA_ADMIN_PASSWORD:/grafana:secret"
+  # kafka-ui's login form (k8s/base/infrastructure/kafka-ui.yaml). Generated on the next install.sh run of an existing env too.
+  "KAFKA_UI_ADMIN_USER:/kafka-ui:default:admin"
+  "KAFKA_UI_ADMIN_PASSWORD:/kafka-ui:secret"
   # The emitter adaptor's settings live in /emitter-adaptor, whichever emitter EMITTER_ADAPTOR deploys. The OpenHIM ones are
   # added below only for the OpenHIM emitter.
   "FACILITY_FILTER_IDS:/emitter-adaptor:blank"

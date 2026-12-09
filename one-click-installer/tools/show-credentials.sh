@@ -57,6 +57,7 @@ rows += [
     ("Keycloak admin console", f"{url}/auth/admin/", val("KEYCLOAK_ADMIN_USER"), pw("KEYCLOAK_ADMIN_PASSWORD"),
      "/keycloak KEYCLOAK_ADMIN_*"),
     ("Grafana", f"{url}/grafana/", val("GRAFANA_ADMIN_USER"), pw("GRAFANA_ADMIN_PASSWORD"), "/grafana GRAFANA_ADMIN_*"),
+    ("Kafka UI", f"{url}/kafka-ui/", val("KAFKA_UI_ADMIN_USER"), pw("KAFKA_UI_ADMIN_PASSWORD"), "/kafka-ui KAFKA_UI_ADMIN_*"),
 ]
 if E("PORTAINER_UP") == "active" or E("PORTAINER_ADMIN_PASSWORD"):
     rows.append(("Portainer", "ssh -L 9443:localhost:9443 <host>; https://localhost:9443", "admin",
