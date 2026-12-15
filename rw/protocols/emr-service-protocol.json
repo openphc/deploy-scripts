@@ -2,7 +2,7 @@
   "resourceType": "PlanDefinition",
   "id": "emr-service-protocol",
   "url": "http://openphc.org/PlanDefinition/emr-service-protocol",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "name": "RwandaHealthCenterServiceProtocol",
   "title": "Rwanda Health Center Patient Journey",
   "status": "active",
@@ -275,7 +275,19 @@
                 {
                   "data": [
                     {
-                      "type": "ServiceRequest"
+                      "type": "ServiceRequest",
+                      "codeFilter": [
+                        {
+                          "code": [
+                            {
+                              "code": "108252007",
+                              "system": "http://snomed.info/sct",
+                              "display": "Laboratory procedure"
+                            }
+                          ],
+                          "path": "category"
+                        }
+                      ]
                     }
                   ],
                   "name": "lab-order-trigger",
@@ -405,7 +417,17 @@
                 {
                   "data": [
                     {
-                      "type": "MedicationRequest"
+                      "type": "MedicationRequest",
+                      "codeFilter": [
+                        {
+                          "code": [
+                            {
+                              "code": "order"
+                            }
+                          ],
+                          "path": "intent"
+                        }
+                      ]
                     }
                   ],
                   "name": "treatment-trigger",
