@@ -26,10 +26,10 @@ matched: no journeys, no steps, no deviations, and the Insights compliance pages
 
 Keep the file in `rw/protocols/` identical to what is loaded, so that UAT and PROD run the same definition.
 
-> **Version 1.0.1 needs a matcher that reads a single-object `coding`.** 1.0.1 adds two trigger filters to 1.0.0:
+> **Version 1.0.1 needs a matcher that reads a single-object `coding`.** 1.0.1 adds one trigger filter to 1.0.0:
 > `lab-order` matches only ServiceRequests whose `category` is SNOMED `108252007` "Laboratory procedure" (eBuzima also sends
-> imaging and surgical-procedure requests, which 1.0.0 counted as lab orders), and `treatment` matches only MedicationRequests
-> with `intent` `order`. eBuzima sends `category` as `{"coding": {…}}`, one object rather than an array, and only a matcher with
+> imaging and surgical-procedure requests, which 1.0.0 counted as lab orders). `treatment` still matches any MedicationRequest.
+> eBuzima sends `category` as `{"coding": {…}}`, one object rather than an array, and only a matcher with
 > the fix for that (`cce-matcher-service` `release-2.1.0`/`main`, December 2026) reads it. **On a matcher built from
 > `release-2.0.0`, 1.0.1 completes no lab-order step at all.** Check the matcher branch in `rw/config/<env>.env`
 > (`SRC_CCE_MATCHER_SERVICE_BRANCH`) before loading 1.0.1. UAT still runs 1.0.0 (loaded 2026-11-11); move it to 1.0.1 as

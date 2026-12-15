@@ -417,17 +417,7 @@
                 {
                   "data": [
                     {
-                      "type": "MedicationRequest",
-                      "codeFilter": [
-                        {
-                          "code": [
-                            {
-                              "code": "order"
-                            }
-                          ],
-                          "path": "intent"
-                        }
-                      ]
+                      "type": "MedicationRequest"
                     }
                   ],
                   "name": "treatment-trigger",
