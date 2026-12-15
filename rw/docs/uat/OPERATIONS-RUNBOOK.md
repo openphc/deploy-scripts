@@ -289,7 +289,8 @@ To count rows in ClickHouse, run `clickhouse-client` the same way as in §5. For
 ## 12. Protocol definition
 
 The protocol on UAT is `rw/protocols/emr-service-protocol.json`: "Rwanda Health Center Patient Journey",
-`http://openphc.org/PlanDefinition/emr-service-protocol`, version `1.0.0`, loaded 2026-11-11 (id `a864bcdd-…`, ACTIVE). Its one
+`http://openphc.org/PlanDefinition/emr-service-protocol`, version `1.0.0`, loaded 2026-11-11 (id `a864bcdd-…`, ACTIVE). The file
+is now version `1.0.1` (lab-order trigger filter), not yet loaded on UAT: see `../PROTOCOLS.md` first. Its one
 step group is "Outpatient Visit", one per visit. `consultation` is a step with child steps, not a group (it has no
 `groupingBehavior: logical-group`), so no consultation groups are created.
 

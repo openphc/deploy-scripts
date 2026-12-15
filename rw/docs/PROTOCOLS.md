@@ -19,12 +19,21 @@ matched: no journeys, no steps, no deviations, and the Insights compliance pages
 | Item | Value |
 |---|---|
 | The Rwanda protocol | [`rw/protocols/emr-service-protocol.json`](../protocols/emr-service-protocol.json) |
-| Its identity | "Rwanda Health Center Patient Journey", url `http://openphc.org/PlanDefinition/emr-service-protocol`, version `1.0.0` |
+| Its identity | "Rwanda Health Center Patient Journey", url `http://openphc.org/PlanDefinition/emr-service-protocol`, version `1.0.1` |
 | Where it is loaded | UAT since 2026-11-11. PROD: at install ([`prod/INSTALL-GUIDE.md`](prod/INSTALL-GUIDE.md), step 10) |
 | Service that loads it | `cce-protocol-service`. It checks the definition, stores it and builds the **trigger index** (10 rows for this protocol) |
 | Service that uses it | `cce-matcher-service`. It re-reads the active protocols **every 60 seconds** (`CCE_PROTOCOL_REFRESH_INTERVAL_MS`), so no restart is needed |
 
 Keep the file in `rw/protocols/` identical to what is loaded, so that UAT and PROD run the same definition.
+
+> **Version 1.0.1 needs a matcher that reads a single-object `coding`.** 1.0.1 adds one trigger filter to 1.0.0:
+> `lab-order` matches only ServiceRequests whose `category` is SNOMED `108252007` "Laboratory procedure" (eBuzima also sends
+> imaging and surgical-procedure requests, which 1.0.0 counted as lab orders). `treatment` still matches any MedicationRequest.
+> eBuzima sends `category` as `{"coding": {…}}`, one object rather than an array, and only a matcher with
+> the fix for that (`cce-matcher-service` `release-2.1.0`/`main`, December 2026) reads it. **On a matcher built from
+> `release-2.0.0`, 1.0.1 completes no lab-order step at all.** Check the matcher branch in `rw/config/<env>.env`
+> (`SRC_CCE_MATCHER_SERVICE_BRANCH`) before loading 1.0.1. UAT still runs 1.0.0 (loaded 2026-11-11); move it to 1.0.1 as
+> in [Replace a protocol](#replace-a-protocol).
 
 A protocol applies only to events the matcher sees **after** it is loaded. Load it before OpenHIM starts sending events. To
 apply a new protocol to events already received, see [Replace a protocol](#replace-a-protocol).
@@ -61,7 +70,7 @@ rm -f /tmp/pd-load.json
 
 ```
 HTTP 201
-http://openphc.org/PlanDefinition/emr-service-protocol|1.0.0 ACTIVE <id>
+http://openphc.org/PlanDefinition/emr-service-protocol|1.0.1 ACTIVE <id>
 ```
 
 Note the `<id>`: retiring or deleting the protocol later needs it.

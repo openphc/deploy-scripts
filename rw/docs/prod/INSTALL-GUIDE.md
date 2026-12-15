@@ -445,6 +445,10 @@ are stored but nothing is measured. Load it **now, before step 11 connects OpenH
 The file is `rw/protocols/emr-service-protocol.json`, the same definition UAT runs. Background and other protocol tasks:
 [`../PROTOCOLS.md`](../PROTOCOLS.md).
 
+> **For the technical team, before step 10:** protocol version 1.0.1 needs a matcher built from a branch with the
+> single-object `coding` fix (`release-2.1.0`). With `SRC_CCE_MATCHER_SERVICE_BRANCH=release-2.0.0` in `rw/config/prod.env`, lab
+> orders would never complete. See [`../PROTOCOLS.md`](../PROTOCOLS.md).
+
 **10a.** Load it. Paste this whole box:
 
 ```sh
@@ -458,7 +462,7 @@ python3 -c 'import json; d=json.load(open("/tmp/pd-load.json")); print(d.get("ca
 rm -f /tmp/pd-load.json
 ```
 
-**You should see** `HTTP 201`, then a line starting `http://openphc.org/PlanDefinition/emr-service-protocol|1.0.0 ACTIVE`.
+**You should see** `HTTP 201`, then a line starting `http://openphc.org/PlanDefinition/emr-service-protocol|1.0.1 ACTIVE`.
 **If you see** `HTTP 400` with `already exists`: it was loaded before (for example, you pasted the box twice). That is fine;
 go on. **Any other result:** send the screen to the technical team.
 
